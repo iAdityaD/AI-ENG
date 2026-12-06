@@ -7,6 +7,9 @@
     era(e) { this.eras.push(e); },
     add(m) { this.milestones.push(m); },
     page(key, obj) { this.pages[key] = obj; },
+    subjects: [],     // foundation tracks: python, maths, ML, DL, GenAI, agents, Rust...
+    subject(s) { this.subjects.push(s); },
+    subj(id) { return this.subjects.find((s) => s.id === id); },
     byId(id) { return this.milestones.find((m) => m.id === id); },
   });
 
@@ -54,8 +57,9 @@
     if (c.py) langs.push(["py", "Python", c.py]);
     if (c.rs) langs.push(["rs", "Rust", c.rs]);
     if (c.sh) langs.push(["sh", "Shell", c.sh]);
+    (c.tabs || []).forEach((t) => langs.push([t[1] + langs.length, t[0], t[2], t[1]]));
     const head = langs.map((l, i) => `<button data-cb="${id}" data-lang="${l[0]}" class="${i ? "" : "active"}">${l[1]}</button>`).join("");
-    const bodies = langs.map((l, i) => `<pre class="code" data-cb="${id}" data-lang="${l[0]}" ${i ? "hidden" : ""}><code>${A.highlight(l[2].replace(/^\n/, "").replace(/\s+$/, ""), l[0])}</code></pre>`).join("");
+    const bodies = langs.map((l, i) => `<pre class="code" data-cb="${id}" data-lang="${l[0]}" ${i ? "hidden" : ""}><code>${A.highlight(l[2].replace(/^\n/, "").replace(/\s+$/, ""), l[3] || l[0])}</code></pre>`).join("");
     return `<div class="code-tabs"><div class="ct-head">${head}<span class="ct-title">${A.esc(c.title || "")}</span><button class="copy" data-copy="${id}">Copy</button></div>${bodies}</div>${c.note ? `<div class="small muted">${c.note}</div>` : ""}`;
   };
 

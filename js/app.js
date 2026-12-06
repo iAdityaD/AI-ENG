@@ -32,6 +32,10 @@
         h += `<a href="#/m/${m.id}" class="${m.id === activeId ? "active" : ""} ${done.has(m.id) ? "done" : ""}"><span class="yr">${m.year}</span><span>${esc(m.title)}</span></a>`;
       });
     });
+    h += `<div class="era-title">Subjects</div>`;
+    h += `<a href="#/learn" class="${activeId === "learn" ? "active" : ""}"><span class="yr">§</span>All subjects</a>`;
+    A.subjects.forEach((s) => { const [n, t] = A.subjectProgress(s); h += `<a href="#/learn/${s.id}" class="${activeId === "learn/" + s.id ? "active" : ""} ${n === t ? "done" : ""}"><span class="yr">${n}/${t}</span><span>${esc(s.title)}</span></a>`; });
+    h += `<a href="#/recall/all" class="${activeId === "recall" ? "active" : ""}"><span class="yr">↻</span>Recall practice</a>`;
     h += `<div class="era-title">Beyond the timeline</div>`;
     [["roadmap", "Your roadmap"], ["tools", "Tools & their evolution"], ["frontier", "Frontier models, Dec 2026"], ["china", "Chinese models: how they evolved"], ["side", "Side topics"], ["glossary", "Glossary"]]
       .forEach(([k, t]) => (h += `<a href="#/${k}" class="${activeId === k ? "active" : ""}"><span class="yr">→</span>${t}</a>`));
@@ -55,6 +59,7 @@
         <div class="stat"><div class="n">${nCode}</div><div class="l">Python + Rust code labs</div></div>
         <div class="stat"><div class="n">${nWhy}</div><div class="l">"why" questions</div></div>
       </div>
+      <a class="card subj-banner" href="#/learn"><b>New: Subjects.</b> ${A.subjects.length} complete tracks (${A.subjects.reduce((t, s) => t + s.chapters.length, 0)} chapters): Python, linear algebra, calculus, probability, statistics, optimization, machine learning, deep learning, PyTorch & TensorFlow, NLP, generative AI, agentic AI, Rust, MLOps, with flashcards to recall everything →</a>
       <h2>How to use this atlas</h2>
       <div class="grid3">
         <div class="card"><h4>1 · Read a milestone</h4>Start with <b>Learn</b>, then open the <b>Papers</b> tab and skim the real paper alongside the "core topics" list. Breakthroughs are <mark>highlighted</mark>.</div>
@@ -109,26 +114,26 @@
     return h;
   }
 
-  function page(key) {
+  function page(key, arg, sub) {
     const p = A.pages[key];
-    if (!p) return `<h1>Not found</h1>`;
-    return p.render();
+    if (!p || !p.render) return `<h1>Not found</h1><p><a href="#/">Go home</a></p>`;
+    return p.render(arg, sub);
   }
 
   /* ---------- router ---------- */
   function route() {
     const hash = location.hash.replace(/^#\/?/, "");
-    const [kind, arg] = hash.split("/");
+    const [kind, arg, sub] = hash.split("/");
     let active = null;
     document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#/" + kind));
     if (!kind) main.innerHTML = home();
     else if (kind === "timeline") main.innerHTML = timeline(arg);
     else if (kind === "m" && A.byId(arg)) { const m = A.byId(arg); active = m.id; main.innerHTML = milestone(m); if (m.demo && m.demo.mount) m.demo.mount($("#demo-" + m.id)); document.title = m.title + " · AI Engineer Atlas"; }
-    else { active = kind; main.innerHTML = page(kind); const p = A.pages[kind]; if (p && p.mount) p.mount(main); }
+    else { active = kind === "learn" && arg ? "learn/" + arg : kind; main.innerHTML = page(kind, arg, sub); const p = A.pages[kind]; if (p && p.mount) p.mount(main, arg, sub); }
     if (!kind || kind === "timeline") document.title = "AI Engineer Atlas: from 1943 to today";
     renderSidebar(active);
     side.classList.remove("open");
-    window.scrollTo(0, 0);
+    if (!sub) window.scrollTo(0, 0);
     main.focus({ preventScroll: true });
   }
   window.addEventListener("hashchange", route);

@@ -258,3 +258,55 @@ hr { border: none; border-top: 1px solid var(--border); margin: 26px 0; }
   .search-results { width: 92vw; right: -60px; }
 }
 @media print { .topbar, .sidebar, .tabs, .nav-foot { display: none; } .tab-panel[hidden] { display: block; } .layout { display: block; } }
+
+/* ---------- Subjects & recall ---------- */
+.subj-card { display: block; color: inherit; text-decoration: none; }
+.subj-card:hover { border-color: var(--accent); }
+.subj-card h3 { margin: 4px 0 2px; }
+.subj-ic { font-size: 1.1rem; font-weight: 700; color: var(--accent); width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); }
+.subj-card .bar, #fc .bar { height: 5px; background: var(--surface-3); border-radius: 3px; overflow: hidden; margin: 8px 0 4px; }
+.subj-card .bar span, #fc .bar span { display: block; height: 100%; background: var(--good); }
+.subj-banner { display: block; color: inherit; text-decoration: none; border-color: var(--accent); background: var(--accent-soft); }
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 8px; }
+.toc a { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: .86rem; color: var(--text-primary); text-decoration: none; background: var(--surface-1); }
+.toc a span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.toc a.done { border-color: var(--good); }
+.toc a.done span { color: var(--good); }
+.toc a:hover { border-color: var(--accent); }
+.chapter { border-top: 1px solid var(--border); margin-top: 36px; padding-top: 8px; scroll-margin-top: 64px; }
+.ch-num { font-size: .78rem; color: var(--accent); font-weight: 700; margin-top: 18px; }
+.chapter > h2 { margin-top: 2px; }
+.small-lede { font-size: 1.02rem; }
+.outcomes li { margin: 4px 0; }
+.eq { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.12rem; background: var(--surface-2); border-radius: 8px; padding: 10px 16px; margin: 12px 0; overflow-x: auto; white-space: nowrap; }
+.eq small { font-family: system-ui, sans-serif; color: var(--text-secondary); font-size: .8rem; margin-left: 10px; white-space: normal; }
+.scenario .label { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+.recall details { border: 1px dashed var(--border); border-radius: 10px; margin: 8px 0; background: var(--surface-1); }
+.recall summary { cursor: pointer; padding: 10px 14px; list-style: none; font-weight: 600; }
+.recall summary::before { content: "Q "; color: var(--good); font-weight: 700; }
+.recall .ans { padding: 2px 14px 12px; color: var(--text-secondary); }
+.ch-done { margin-top: 14px; }
+table.cheat th { text-align: left; width: 32%; vertical-align: top; font-weight: 600; }
+table.cheat td, table.cheat th { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.tl-filters a { display: inline-block; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-primary); text-decoration: none; font-size: .85rem; margin: 0 6px 6px 0; }
+.tl-filters a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.flash { background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 26px 28px; margin: 12px 0; min-height: 180px; }
+.flash .q { font-size: 1.25rem; font-weight: 600; }
+.flash .a { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text-primary); }
+.fc-btns { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-size: .95rem; cursor: pointer; min-height: 44px; }
+.btn.ghost { background: none; border: 1px solid var(--border); color: var(--text-primary); }
+.linkbtn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.mini-table td, .mini-table th { padding: 6px 10px; }
+.layout > * { min-width: 0; }
+.chapter, .tab-panel { min-width: 0; }
+@media (max-width: 760px) {
+  table.mini-table, table.cheat { display: block; overflow-x: auto; }
+  .toc a { font-size: .8rem; }
+  .flash { padding: 18px; }
+}
+@media (max-width: 520px) {
+  .search-wrap { min-width: 0; flex: 1 1 auto; }
+  #search { width: 100%; min-width: 0; }
+  .brand { white-space: nowrap; }
+}

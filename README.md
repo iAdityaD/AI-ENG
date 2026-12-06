@@ -5,6 +5,8 @@ An interactive, timeline-based learning portal for becoming an AI engineer, from
 ## What's inside
 
 - **Timeline**: 30 milestones across 6 eras (Foundations, Learning machines, Deep learning, Transformers, Chat era, Agents and reasoning). Each milestone has tabs for Learn, Papers (with links and core ideas), Architecture diagrams, Python and Rust code, a worked scenario, "Why?" questions and side topics.
+- **Subjects**: 14 complete tracks (107 chapters): Python, linear algebra, calculus, probability & information theory, statistics, optimization, machine learning, deep learning, PyTorch/TensorFlow/JAX, NLP & LLMs, generative AI, agentic AI, Rust for AI, and MLOps & system design. Each chapter has an in-depth explanation, runnable code, an example scenario, common mistakes, why-questions, recall questions and a cheat sheet per subject.
+- **Recall**: 358 flashcards across all subjects, with "known" cards saved in your browser so weak cards come first.
 - **Roadmap**: phases 0–9 tied to the timeline, with tasks, portfolio projects, skills and progress tracking that is saved in your browser.
 - **Tools**: lineages and comparisons for frameworks, agent frameworks, serving engines, vector DBs, fine-tuning, MLOps and coding tools.
 - **Frontier 2026**: today's leading models, pricing and the themes shaping the field.
@@ -21,6 +23,9 @@ python3 -m http.server 8000
 ```
 
 ## Adding content
+
+Each subject lives in `subjects/<name>.js` and registers itself with `ATLAS.subject({...})`; chapters appear in the sidebar, search and recall deck automatically.
+
 
 Each era lives in `content/eraN-*.js`. Add a milestone with `ATLAS.add({...})`; it appears in the timeline, sidebar, search and navigation automatically.
 
