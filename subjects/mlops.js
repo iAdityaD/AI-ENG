@@ -188,7 +188,7 @@ jobs:
       - run: uv run ruff check . && uv run pytest -q
       - name: Fast eval suite (fails the PR below threshold)
         env:
-          LLM_API_KEY: SECRET_FROM_REPO_SETTINGS     # use the secrets context in a real workflow
+          LLM_API_KEY: ${'$'}{{ secrets.LLM_API_KEY }}
         run: uv run python evals/run.py --suite smoke --min-score 0.85 --report evals/report.md
       - uses: actions/upload-artifact@v4
         with: { name: eval-report, path: evals/report.md }

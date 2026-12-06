@@ -34,7 +34,11 @@
     });
     h += `<div class="era-title">Subjects</div>`;
     h += `<a href="#/learn" class="${activeId === "learn" ? "active" : ""}"><span class="yr">§</span>All subjects</a>`;
-    A.subjects.forEach((s) => { const [n, t] = A.subjectProgress(s); h += `<a href="#/learn/${s.id}" class="${activeId === "learn/" + s.id ? "active" : ""} ${n === t ? "done" : ""}"><span class="yr">${n}/${t}</span><span>${esc(s.title)}</span></a>`; });
+    (A.subjectGroups || []).forEach((g) => {
+      const ss = A.subjects.filter((s) => s.group === g); if (!ss.length) return;
+      h += `<div class="side-sub">${esc(g)}</div>`;
+      ss.forEach((s) => { const [n, t] = A.subjectProgress(s); h += `<a href="#/learn/${s.id}" class="${activeId === "learn/" + s.id ? "active" : ""} ${n === t ? "done" : ""}"><span class="yr">${n}/${t}</span><span>${esc(s.title)}</span></a>`; });
+    });
     h += `<a href="#/recall/all" class="${activeId === "recall" ? "active" : ""}"><span class="yr">↻</span>Recall practice</a>`;
     h += `<div class="era-title">Beyond the timeline</div>`;
     [["roadmap", "Your roadmap"], ["tools", "Tools & their evolution"], ["frontier", "Frontier models, Dec 2026"], ["china", "Chinese models: how they evolved"], ["side", "Side topics"], ["glossary", "Glossary"]]
@@ -46,33 +50,67 @@
   /* ---------- views ---------- */
   function home() {
     const nPapers = A.milestones.reduce((s, m) => s + (m.papers || []).length, 0);
-    const nCode = A.milestones.reduce((s, m) => s + (m.code || []).length, 0);
-    const nWhy = A.milestones.reduce((s, m) => s + (m.why || []).length, 0);
+    const nChapters = A.subjects.reduce((t, s) => t + s.chapters.length, 0);
+    const nCards = A.subjects.reduce((t, s) => t + s.chapters.reduce((u, c) => u + (c.recall || []).length + (c.why || []).length, 0), 0);
+    const chDone = new Set(A.store.get("chapters", []));
+    const last = A.store.get("last", null);
     const next = A.milestones.find((m) => !done.has(m.id)) || A.milestones[0];
-    let h = `<div class="hero"><div class="crumbs">An interactive course, built from history</div>
-      <h1>Become an AI engineer by walking the history of AI</h1>
-      <p class="lede">Every idea in today's models was a paper first. This atlas walks from the 1943 artificial neuron to the trillion-parameter agentic models of December 2026, one milestone at a time. Each milestone has the original papers and what is inside them, a long-form explanation, architecture diagrams, runnable Python and Rust code, a real-world scenario, and "why" questions that make you reason instead of memorise.</p>
-      <div class="meta-row"><a class="chip acc" href="#/m/${next.id}">${done.size ? "Continue" : "Start"}: ${esc(next.title)} →</a><a class="chip" href="#/roadmap">See the roadmap</a><a class="chip" href="#/timeline">Full timeline</a></div></div>
+    const subjPct = A.subjects.length ? Math.round((chDone.size / nChapters) * 100) : 0;
+    const groupNotes = {
+      "Foundations": "The maths and Python every model is built on.",
+      "Computing & infrastructure": "How computers, networks, servers and clouds actually work.",
+      "Core machine learning": "Classical ML, deep learning, frameworks and language models.",
+      "Building with AI": "Generative AI products and agents.",
+      "Engineering & systems": "Rust, MLOps and system design for production.",
+    };
+    let h = `<div class="hero home-hero"><div class="crumbs">AI Engineer Atlas</div>
+      <h1>Everything you need to become an AI engineer, in one place</h1>
+      <p class="lede">Learn the subjects from beginner to advanced, follow the history of AI from 1943 to today through its papers, and practise until you can recall it all. Python and Rust throughout.</p>
+      <div class="meta-row">
+        ${last ? `<a class="chip acc" href="${esc(last.href)}">Continue: ${esc(last.title)} →</a>` : `<a class="chip acc" href="#/learn/python">Start with Python →</a>`}
+        <a class="chip" href="#/roadmap">Follow the roadmap</a><a class="chip" href="#/recall/all">Practise recall</a>
+        <span class="chip">Press <kbd>/</kbd> to search everything</span></div></div>
       <div class="stats">
-        <div class="stat"><div class="n">${A.milestones.length}</div><div class="l">milestones, 1943 → 2026</div></div>
-        <div class="stat"><div class="n">${nPapers}</div><div class="l">papers with core topics</div></div>
-        <div class="stat"><div class="n">${nCode}</div><div class="l">Python + Rust code labs</div></div>
-        <div class="stat"><div class="n">${nWhy}</div><div class="l">"why" questions</div></div>
+        <div class="stat"><div class="n">${A.subjects.length}</div><div class="l">subjects · ${nChapters} chapters</div></div>
+        <div class="stat"><div class="n">${A.milestones.length}</div><div class="l">history milestones · ${nPapers} papers</div></div>
+        <div class="stat"><div class="n">${nCards}</div><div class="l">recall cards</div></div>
+        <div class="stat"><div class="n">${subjPct}%</div><div class="l">of chapters you have finished</div></div>
       </div>
-      <a class="card subj-banner" href="#/learn"><b>New: Subjects.</b> ${A.subjects.length} complete tracks (${A.subjects.reduce((t, s) => t + s.chapters.length, 0)} chapters): Python, linear algebra, calculus, probability, statistics, optimization, machine learning, deep learning, PyTorch & TensorFlow, NLP, generative AI, agentic AI, Rust, MLOps, with flashcards to recall everything →</a>
-      <h2>How to use this atlas</h2>
-      <div class="grid3">
-        <div class="card"><h4>1 · Read a milestone</h4>Start with <b>Learn</b>, then open the <b>Papers</b> tab and skim the real paper alongside the "core topics" list. Breakthroughs are <mark>highlighted</mark>.</div>
-        <div class="card"><h4>2 · Run the code</h4>Every lab has Python (the industry language) and Rust (the systems language for fast inference, tokenizers and serving). Type it out, do not paste it.</div>
-        <div class="card"><h4>3 · Answer the whys</h4>Try to answer each "why" before you open it. If you can explain it to a friend, mark the milestone as learned.</div>
+      <h2 id="paths">Where do you want to go?</h2>
+      <div class="hub">
+        <a class="hub-card" href="#/learn"><b>Learn a subject</b><span>${A.subjects.length} tracks from Python and maths to GPUs, cloud, LLMs and agents</span></a>
+        <a class="hub-card" href="#/timeline"><b>Walk the history</b><span>${A.milestones.length} milestones, 1943 → 2026, with papers, diagrams and code</span></a>
+        <a class="hub-card" href="#/roadmap"><b>Follow the roadmap</b><span>Phase-by-phase plan with projects and skills to tick off</span></a>
+        <a class="hub-card" href="#/recall/all"><b>Practise recall</b><span>Flashcards across every subject; weak cards come first</span></a>
+        <a class="hub-card" href="#/frontier"><b>What's happening now</b><span>Frontier models of Dec 2026, prices and trends</span></a>
+        <a class="hub-card" href="#/china"><b>Chinese models</b><span>How DeepSeek, Qwen, Kimi, GLM and MiniMax evolved</span></a>
+        <a class="hub-card" href="#/tools"><b>Tools compared</b><span>Frameworks, serving, vector DBs, agents and their timelines</span></a>
+        <a class="hub-card" href="#/glossary"><b>Glossary</b><span>Every term in one line, linked to its lesson</span></a>
       </div>
-      <h2>The six eras</h2><div class="grid2">`;
+      <h2>All subjects</h2>`;
+    (A.subjectGroups || []).forEach((g, gi) => {
+      const ss = A.subjects.filter((s) => s.group === g); if (!ss.length) return;
+      h += `<div class="group-row"><div class="group-head"><span class="gnum">${gi + 1}</span><div><b>${esc(g)}</b><div class="small muted">${groupNotes[g] || ""}</div></div></div><div class="subj-tiles">`;
+      ss.forEach((s) => {
+        const [n, t] = A.subjectProgress(s);
+        h += `<a class="subj-tile ${n === t ? "complete" : ""}" href="#/learn/${s.id}"><span class="ic">${esc(s.icon || "§")}</span><span class="nm">${esc(s.title)}</span><span class="pg">${n}/${t}</span><span class="bar"><span style="width:${Math.round((n / t) * 100)}%"></span></span></a>`;
+      });
+      h += `</div></div>`;
+    });
+    h += `<h2>The history of AI in six eras</h2><div class="grid3">`;
     A.eras.forEach((e) => {
       const ms = A.milestones.filter((m) => m.era === e.id);
       const first = ms[0];
-      h += `<a class="card era-card" href="#/m/${first ? first.id : ""}"><div class="yrs">${esc(e.years)}</div><h3 style="margin:.2em 0">${esc(e.title)}</h3><div class="small muted" style="margin-bottom:6px">${ms.length} milestones</div><div class="small">${e.blurb}</div></a>`;
+      h += `<a class="card era-card" href="#/m/${first ? first.id : ""}"><div class="yrs">${esc(e.years)}</div><h3 style="margin:.2em 0">${esc(e.title)}</h3><div class="small muted">${ms.length} milestones · ${ms.filter((m) => done.has(m.id)).length} learned</div></a>`;
     });
-    h += `</div><h2>The big picture in three charts</h2>`;
+    h += `</div><div class="meta-row"><a class="chip acc" href="#/m/${next.id}">${done.size ? "Next milestone" : "First milestone"}: ${esc(next.title)} →</a></div>
+      <h2>How to use this atlas</h2>
+      <div class="grid3">
+        <div class="card"><h4>1 · Learn</h4>Pick a subject and read one chapter at a time. Type out the code yourself and run it.</div>
+        <div class="card"><h4>2 · Connect</h4>Open the linked history milestones to see the papers where each idea came from.</div>
+        <div class="card"><h4>3 · Recall</h4>Answer the questions without looking, then use Recall practice every few days. Mark chapters done as you go.</div>
+      </div>
+      <h2>The big picture in three charts</h2>`;
     h += A.pages.home_charts ? A.pages.home_charts.join("") : "";
     return h;
   }
@@ -131,6 +169,8 @@
     else if (kind === "m" && A.byId(arg)) { const m = A.byId(arg); active = m.id; main.innerHTML = milestone(m); if (m.demo && m.demo.mount) m.demo.mount($("#demo-" + m.id)); document.title = m.title + " · AI Engineer Atlas"; }
     else { active = kind === "learn" && arg ? "learn/" + arg : kind; main.innerHTML = page(kind, arg, sub); const p = A.pages[kind]; if (p && p.mount) p.mount(main, arg, sub); }
     if (!kind || kind === "timeline") document.title = "AI Engineer Atlas: from 1943 to today";
+    if (kind === "m" && A.byId(arg)) A.store.set("last", { href: "#/m/" + arg, title: A.byId(arg).title });
+    if (kind === "learn" && arg && A.subj(arg)) { const sj = A.subj(arg), ch = sub && sj.chapters.find((c) => c.id === sub); A.store.set("last", { href: "#/learn/" + arg + (ch ? "/" + ch.id : ""), title: sj.title + (ch ? " › " + ch.title : "") }); }
     renderSidebar(active);
     side.classList.remove("open");
     if (!sub) window.scrollTo(0, 0);

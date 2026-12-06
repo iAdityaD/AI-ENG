@@ -1,7 +1,8 @@
 /* Subject tracks (#/learn, #/learn/<subject>/<chapter>) and spaced-recall flashcards (#/recall/<subject|all>). */
 (function () {
   const A = window.ATLAS, esc = A.esc;
-  const groups = ["Foundations", "Core machine learning", "Building with AI", "Engineering & systems"];
+  const groups = A.subjectGroups = ["Foundations", "Computing & infrastructure", "Core machine learning", "Building with AI", "Engineering & systems"];
+  A.subjects.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
   const doneCh = () => new Set(A.store.get("chapters", []));
   const known = () => new Set(A.store.get("known", []));
   const chKey = (s, c) => s.id + "/" + c.id;
@@ -35,6 +36,17 @@
     return h;
   }
 
+  /* One concept inside a chapter: explanation, syntax, diagram, example with output, notes. */
+  function section(x) {
+    return `<div class="concept"><h3>${esc(x.t)}</h3>${x.body || ""}
+      ${x.syntax ? `<div class="syntax"><span class="label">Syntax</span><pre class="code"><code>${A.highlight(x.syntax.replace(/^\n/, "").replace(/\s+$/, ""), x.lang || "py")}</code></pre></div>` : ""}
+      ${x.diagram ? `<figure class="diagram">${x.diagram}${x.caption ? `<figcaption>${x.caption}</figcaption>` : ""}</figure>` : ""}
+      ${x.code ? A.codeBlock(typeof x.code === "string" ? { title: "Example", py: x.code } : x.code) : ""}
+      ${x.output ? `<div class="output"><span class="label">Output</span><pre><code>${esc(x.output.replace(/^\n/, "").replace(/\s+$/, ""))}</code></pre></div>` : ""}
+      ${x.tip ? `<div class="callout"><span class="label">Remember</span>${x.tip}</div>` : ""}
+      ${x.warn ? `<div class="callout break"><span class="label">Watch out</span>${x.warn}</div>` : ""}</div>`;
+  }
+
   /* ---------- #/learn/<id> ---------- */
   function subject(s) {
     const d = doneCh();
@@ -50,6 +62,8 @@
       const isDone = d.has(chKey(s, c));
       h += `<section class="chapter" id="c-${c.id}"><div class="ch-num">Chapter ${k + 1}</div><h2>${esc(c.title)}</h2>${c.lead ? `<p class="lede small-lede">${c.lead}</p>` : ""}
         ${c.body || ""}
+        ${(c.diagrams || []).map((d) => `<figure class="diagram">${d.svg}<figcaption>${d.caption || ""}</figcaption></figure>`).join("")}
+        ${(c.sections || []).map(section).join("")}
         ${[].concat(c.code || []).map((cb) => `${cb.intro ? `<h4>${esc(cb.title)}</h4><p>${cb.intro}</p>` : ""}${A.codeBlock(cb)}`).join("")}
         ${c.scenario ? `<div class="scenario"><span class="label">Example scenario</span>${c.scenario}</div>` : ""}
         ${c.pitfalls ? `<div class="callout break"><span class="label">Common mistakes</span><ul>${c.pitfalls.map((p) => `<li>${p}</li>`).join("")}</ul></div>` : ""}
