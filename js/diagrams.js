@@ -105,6 +105,22 @@
   };
 
   /* Raw: lets content files hand-draw with helpers. */
-  D.raw = (W, H, inner, label = "diagram") => { const id = seq++; return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${defs(id)}${inner(id)}</svg>`; };
+  D.raw = (W, H, inner, label = "diagram") => { if (typeof W === "string") return W; const id = seq++; return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${defs(id)}${inner(id)}</svg>`; };
+
+  /* Row of cells with indices above (0..n-1) and negative indices below; opts.hl = indices to highlight, opts.label = left label. */
+  D.cells = function (vals, opts = {}) {
+    const cw = opts.cw || 62, h = 42, lw = opts.label ? 96 : 0, pad = 16, W = lw + vals.length * cw + pad * 2, H = h + 64;
+    const hl = new Set(opts.hl || []);
+    return D.raw(W, H, () => {
+      let o = opts.label ? text(pad + lw / 2 - 8, 32 + h / 2, opts.label, "dg-text", "middle", lw - 10) : "";
+      vals.forEach((v, i) => {
+        const x = pad + lw + i * cw;
+        o += box(x, 32, cw - 6, h, { t: String(v), c: hl.has(i) ? "acc" : "" });
+        o += text(x + (cw - 6) / 2, 18, String(i), "dg-sub");
+        if (opts.neg !== false) o += text(x + (cw - 6) / 2, 32 + h + 16, String(i - vals.length), "dg-sub");
+      });
+      return o;
+    }, opts.aria || "indexed cells");
+  };
   D.box = box; D.text = text; D.arrow = arrow;
 })();
