@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Engineer Atlas: from 1943 to today</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%234f7cff%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27%3EAI%3C/text%3E%3C/svg%3E">
+<meta name="description" content="An interactive, milestone-by-milestone learning portal for becoming an AI engineer: papers, explanations, architecture diagrams, Python and Rust code, why-questions, tool evolution, a roadmap, and today's frontier and Chinese models.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn" id="menuBtn" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="#/">AI Engineer <span>Atlas</span></a>
+  <nav class="topnav" aria-label="Main sections">
+    <a href="#/timeline">Timeline</a>
+    <a href="#/roadmap">Roadmap</a>
+    <a href="#/tools">Tools</a>
+    <a href="#/frontier">Frontier 2026</a>
+    <a href="#/china">Chinese models</a>
+    <a href="#/side">Side topics</a>
+    <a href="#/glossary">Glossary</a>
+  </nav>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="Search papers, topics, models…  ( / )" autocomplete="off" aria-label="Search">
+    <div id="searchResults" class="search-results" hidden></div>
+  </div>
+  <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme">◐</button>
+</header>
+<div class="layout">
+  <aside id="sidebar" class="sidebar" aria-label="Milestones"></aside>
+  <main id="main" class="main" tabindex="-1"></main>
+</div>
+<script src="js/core.js"></script>
+<script src="js/diagrams.js"></script>
+<script src="js/charts.js"></script>
+<script src="content/eras.js"></script>
+<script src="content/era1-foundations.js"></script>
+<script src="content/era2-learning.js"></script>
+<script src="content/era3-deep.js"></script>
+<script src="content/era4-transformers.js"></script>
+<script src="content/era5-chat.js"></script>
+<script src="content/era6-agents.js"></script>
+<script src="content/tools.js"></script>
+<script src="content/roadmap.js"></script>
+<script src="content/frontier.js"></script>
+<script src="content/china.js"></script>
+<script src="content/side.js"></script>
+<script src="content/glossary.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
