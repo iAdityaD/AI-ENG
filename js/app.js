@@ -15,7 +15,24 @@
     const t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t); A.store.set("theme", t);
   };
-  $("#menuBtn").onclick = () => side.classList.toggle("open");
+  $("#menuBtn").onclick = () => { const open = side.classList.toggle("open"); $("#menuBtn").setAttribute("aria-expanded", String(open)); };
+  const skip = $("#skipBtn"); if (skip) skip.onclick = () => main.focus();
+
+  /* ---------- "More" menu in the top bar (a disclosure: button + list of links) ---------- */
+  const MORE = ["roadmap", "tools", "frontier", "china", "side", "glossary"];
+  const moreBtn0 = $("#moreBtn"), moreMenu = $("#moreMenu");
+  function closeMore(focusBtn) { if (!moreBtn0) return; moreMenu.hidden = true; moreBtn0.setAttribute("aria-expanded", "false"); if (focusBtn) moreBtn0.focus(); }
+  if (moreBtn0) {
+    moreBtn0.onclick = () => { const open = moreMenu.hidden; moreMenu.hidden = !open; moreBtn0.setAttribute("aria-expanded", String(open)); if (open) { const a = moreMenu.querySelector("a"); if (a) a.focus(); } };
+    document.addEventListener("click", (e) => { if (!moreMenu.hidden && !e.target.closest(".more-wrap")) closeMore(); });
+    moreMenu.addEventListener("keydown", (e) => {
+      const links = [...moreMenu.querySelectorAll("a")], i = links.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); closeMore(true); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); links[(i + 1) % links.length].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); links[(i - 1 + links.length) % links.length].focus(); }
+    });
+    moreMenu.addEventListener("focusout", (e) => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest(".more-wrap")) setTimeout(() => { if (!moreMenu.contains(document.activeElement) && document.activeElement !== moreBtn0) closeMore(); }, 0); });
+  }
 
   /* ---------- progress ---------- */
   const done = new Set(A.store.get("done", []));
@@ -24,8 +41,10 @@
   /* ---------- sidebar ---------- */
   function renderSidebar(activeId) {
     const pct = Math.round((done.size / A.milestones.length) * 100);
-    let h = `<div class="progress-mini">Your progress: ${done.size}/${A.milestones.length} milestones<div class="bar"><span style="width:${pct}%"></span></div></div>`;
-    h += `<a href="#/" class="${!activeId ? "active" : ""}"><span class="yr">⌂</span>Start here</a>`;
+    let h = `<div class="era-title first">Your coach</div>`;
+    [["", "⌂", "Dashboard"], ["curriculum", "☰", "Curriculum"], ["play", "▶", "Playground"], ["progress", "▤", "Progress"], ["news", "✉", "News"]]
+      .forEach(([k, ic, t]) => (h += `<a href="#/${k}" class="${activeId === k ? "active" : ""}"><span class="yr" aria-hidden="true">${ic}</span>${t}</a>`));
+    h += `<div class="progress-mini">History: ${done.size}/${A.milestones.length} milestones learned<div class="bar"><span style="width:${pct}%"></span></div></div>`;
     A.eras.forEach((e) => {
       h += `<div class="era-title">${esc(e.title)} · ${esc(e.years)}</div>`;
       A.milestones.filter((m) => m.era === e.id).forEach((m) => {
@@ -62,10 +81,11 @@
       "Core machine learning": "Classical ML, deep learning, frameworks and language models.",
       "Building with AI": "Generative AI products and agents.",
       "Engineering & systems": "Rust, MLOps and system design for production.",
+      "Java & Spring": "Modern Java on the JVM and Spring Boot for backend services.",
     };
-    let h = `<div class="hero home-hero"><div class="crumbs">AI Engineer Atlas</div>
-      <h1>Everything you need to become an AI engineer, in one place</h1>
-      <p class="lede">Learn the subjects from beginner to advanced, follow the history of AI from 1943 to today through its papers, and practise until you can recall it all. Python and Rust throughout.</p>
+    let h = (A.curriculum ? A.curriculum.dashboard() : "") + `<div class="hero home-hero explore"><div class="crumbs">AI Engineer Atlas</div>
+      <h2 class="explore-h">Explore the atlas</h2>
+      <p class="lede">Everything you need to become an AI engineer, in one place. Learn the subjects from beginner to advanced, follow the history of AI from 1943 to today through its papers, and practise until you can recall it all. Python, Rust and Java throughout.</p>
       <div class="meta-row">
         ${last ? `<a class="chip acc" href="${esc(last.href)}">Continue: ${esc(last.title)} →</a>` : `<a class="chip acc" href="#/learn/python">Start with Python →</a>`}
         <a class="chip" href="#/roadmap">Follow the roadmap</a><a class="chip" href="#/recall/all">Practise recall</a>
@@ -78,6 +98,9 @@
       </div>
       <h2 id="paths">Where do you want to go?</h2>
       <div class="hub">
+        <a class="hub-card" href="#/curriculum"><b>Follow a curriculum</b><span>Programmes for AI, Python and Java backend engineers, with terms and assessments</span></a>
+        <a class="hub-card" href="#/play"><b>Playground</b><span>Run Python in your browser and solve practice exercises</span></a>
+        <a class="hub-card" href="#/news"><b>AI engineering news</b><span>Fresh articles from labs and engineering blogs, refreshed every 6 hours</span></a>
         <a class="hub-card" href="#/learn"><b>Learn a subject</b><span>${A.subjects.length} tracks from Python and maths to GPUs, cloud, LLMs and agents</span></a>
         <a class="hub-card" href="#/timeline"><b>Walk the history</b><span>${A.milestones.length} milestones, 1943 → 2026, with papers, diagrams and code</span></a>
         <a class="hub-card" href="#/roadmap"><b>Follow the roadmap</b><span>Phase-by-phase plan with projects and skills to tick off</span></a>
@@ -163,12 +186,16 @@
     const hash = location.hash.replace(/^#\/?/, "");
     const [kind, arg, sub] = hash.split("/");
     let active = null;
-    document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#/" + kind));
+    document.querySelectorAll(".topnav a").forEach((a) => { const on = a.getAttribute("href") === "#/" + (kind || ""); a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    const moreBtn = $("#moreBtn"); if (moreBtn) moreBtn.classList.toggle("active", MORE.includes(kind));
+    closeMore();
     if (!kind) main.innerHTML = home();
     else if (kind === "timeline") main.innerHTML = timeline(arg);
     else if (kind === "m" && A.byId(arg)) { const m = A.byId(arg); active = m.id; main.innerHTML = milestone(m); if (m.demo && m.demo.mount) m.demo.mount($("#demo-" + m.id)); document.title = m.title + " · AI Engineer Atlas"; }
     else { active = kind === "learn" && arg ? "learn/" + arg : kind; main.innerHTML = page(kind, arg, sub); const p = A.pages[kind]; if (p && p.mount) p.mount(main, arg, sub); }
-    if (!kind || kind === "timeline") document.title = "AI Engineer Atlas: from 1943 to today";
+    if (!kind) active = "";
+    if (!kind) document.title = "Dashboard · AI Engineer Atlas";
+    if (kind === "timeline") document.title = "AI Engineer Atlas: from 1943 to today";
     if (kind === "m" && A.byId(arg)) A.store.set("last", { href: "#/m/" + arg, title: A.byId(arg).title });
     if (kind === "learn" && arg && A.subj(arg)) { const sj = A.subj(arg), ch = sub && sj.chapters.find((c) => c.id === sub); A.store.set("last", { href: "#/learn/" + arg + (ch ? "/" + ch.id : ""), title: sj.title + (ch ? " › " + ch.title : "") }); }
     renderSidebar(active);
@@ -187,29 +214,16 @@
       main.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.dataset.panel !== key));
       return;
     }
-    const cb = e.target.closest(".ct-head button[data-cb]");
-    if (cb) {
-      const id = cb.dataset.cb, lang = cb.dataset.lang;
-      document.querySelectorAll(`[data-cb="${id}"]`).forEach((el) => {
-        if (el.tagName === "BUTTON") el.classList.toggle("active", el.dataset.lang === lang);
-        else el.hidden = el.dataset.lang !== lang;
-      });
-      return;
-    }
-    const cp = e.target.closest("button.copy");
-    if (cp) {
-      const pre = [...document.querySelectorAll(`pre[data-cb="${cp.dataset.copy}"]`)].find((p) => !p.hidden);
-      navigator.clipboard && navigator.clipboard.writeText(pre.innerText).then(() => { cp.textContent = "Copied"; setTimeout(() => (cp.textContent = "Copy"), 1200); });
-      return;
-    }
     if (e.target.id === "doneBtn") {
       const id = location.hash.split("/")[2];
-      done.has(id) ? done.delete(id) : done.add(id); saveDone();
+      if (done.has(id)) done.delete(id);
+      else { done.add(id); const m = A.byId(id); A.track("milestone", 1, { label: m ? `Learned ${m.title}` : "Learned a milestone", href: "#/m/" + id }); }
+      saveDone();
       e.target.classList.toggle("on", done.has(id)); e.target.textContent = done.has(id) ? "✓ Learned" : "Mark as learned";
       renderSidebar(id);
       return;
     }
-    const f = e.target.closest(".tl-filters button");
+    const f = e.target.closest(".tl-filters button[data-f]");
     if (f) { location.hash = "#/timeline/" + f.dataset.f; return; }
   });
   document.addEventListener("change", (e) => {
@@ -218,6 +232,9 @@
       const el = document.getElementById("rmProgress"); if (el && A.pages.roadmap.progress) el.innerHTML = A.pages.roadmap.progress();
     }
   });
+
+  /* Re-render the sidebar counts when a chapter is marked done. */
+  document.addEventListener("atlas:progress", () => { const a = side.querySelector("a.active"); renderSidebar(a ? (a.getAttribute("href") || "").replace(/^#\/?/, "").replace(/^m\//, "") || "" : null); });
 
   /* ---------- search ---------- */
   const strip = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");

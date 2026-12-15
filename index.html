@@ -5,23 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Engineer Atlas: from 1943 to today</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%234f7cff%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27%3EAI%3C/text%3E%3C/svg%3E">
-<meta name="description" content="An interactive, milestone-by-milestone learning portal for becoming an AI engineer: papers, explanations, architecture diagrams, Python and Rust code, why-questions, tool evolution, a roadmap, and today's frontier and Chinese models.">
+<meta name="description" content="A learning playground and coach for becoming an AI engineer: structured curricula with progress tracking, Python you can run in the browser, quizzes and practice, Core Java and Spring Boot, the history of AI through its papers, and a news feed for the AI engineer role.">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="topbar">
   <button class="icon-btn" id="menuBtn" aria-label="Toggle navigation">☰</button>
+  <button type="button" class="skip" id="skipBtn">Skip to content</button>
   <a class="brand" href="#/">AI Engineer <span>Atlas</span></a>
   <nav class="topnav" aria-label="Main sections">
-    <a href="#/timeline">Timeline</a>
+    <a href="#/">Dashboard</a>
+    <a href="#/curriculum">Curriculum</a>
     <a href="#/learn">Subjects</a>
+    <a href="#/play">Playground</a>
     <a href="#/recall">Recall</a>
-    <a href="#/roadmap">Roadmap</a>
-    <a href="#/tools">Tools</a>
-    <a href="#/frontier">Frontier 2026</a>
-    <a href="#/china">Chinese models</a>
-    <a href="#/side">Side topics</a>
-    <a href="#/glossary">Glossary</a>
+    <a href="#/progress">Progress</a>
+    <a href="#/news">News</a>
+    <a href="#/timeline">Timeline</a>
+    <div class="more-wrap">
+      <button type="button" class="more-btn" id="moreBtn" aria-expanded="false" aria-controls="moreMenu">More <span aria-hidden="true">▾</span></button>
+      <ul class="more-menu" id="moreMenu" hidden>
+        <li><a href="#/roadmap">Roadmap</a></li>
+        <li><a href="#/tools">Tools</a></li>
+        <li><a href="#/frontier">Frontier 2026</a></li>
+        <li><a href="#/china">Chinese models</a></li>
+        <li><a href="#/side">Side topics</a></li>
+        <li><a href="#/glossary">Glossary</a></li>
+      </ul>
+    </div>
   </nav>
   <div class="search-wrap">
     <input id="search" type="search" placeholder="Search papers, topics, models…  ( / )" autocomplete="off" aria-label="Search">
@@ -30,12 +41,13 @@
   <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme">◐</button>
 </header>
 <div class="layout">
-  <aside id="sidebar" class="sidebar" aria-label="Milestones"></aside>
+  <aside id="sidebar" class="sidebar" aria-label="Site navigation"></aside>
   <main id="main" class="main" tabindex="-1"></main>
 </div>
 <script src="js/core.js"></script>
 <script src="js/diagrams.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/runner.js"></script>
 <script src="content/eras.js"></script>
 <script src="content/era1-foundations.js"></script>
 <script src="content/era2-learning.js"></script>
@@ -54,6 +66,7 @@
 <script src="subjects/python-core-3.js"></script>
 <script src="subjects/python-adv.js"></script>
 <script src="subjects/python-adv-2.js"></script>
+<script src="subjects/python-adv-3.js"></script>
 <script src="subjects/python-ml.js"></script>
 <script src="subjects/python-ml-2.js"></script>
 <script src="subjects/python-ml-3.js"></script>
@@ -91,7 +104,17 @@
 <script src="subjects/cloud.js"></script>
 <script src="subjects/security.js"></script>
 <script src="subjects/infra-2.js"></script>
+<script src="subjects/java.js"></script>
+<script src="subjects/java-2.js"></script>
+<script src="subjects/spring.js"></script>
+<script src="subjects/spring-2.js"></script>
+<script src="content/facts.js"></script>
+<script src="content/quiz-a.js"></script>
+<script src="content/quiz-b.js"></script>
+<script src="content/exercises-python.js"></script>
+<script src="content/curriculum.js"></script>
 <script src="js/learn.js"></script>
+<script src="js/coach.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
