@@ -9,6 +9,9 @@
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : ws || w + "s"}`;
+  const lessonHref = (s, c, step) => (A.lesson ? A.lesson.href(s, c, step) : `#/learn/${s.id}/${c.id}`);
+  /* Where a chapter link should land: the overview if it has not been opened yet, otherwise the step where the learner stopped. */
+  const chapterHref = (s, c) => (A.lesson && (A.store.get("modPos", {}) || {})[chKey(s, c)] ? A.lesson.href(s, c, A.lesson.resume(s, c)) : lessonHref(s, c));
   const findChapter = (key) => { const [sid, cid] = String(key).split("/"); const s = A.subj(sid); const c = s && s.chapters.find((x) => x.id === cid); return c ? { s, c, key: sid + "/" + cid } : null; };
 
   A.ago = function (when, now = new Date()) {
@@ -101,35 +104,35 @@
     const add = (it) => { if (it.key && seenKeys.has(it.key)) return; if (it.key) seenKeys.add(it.key); items.push(it); };
     const p = C.enrolled();
     const last = A.store.get("last", null);
-    if (last && /^#\/learn\/[^/]+\/[^/]+$/.test(last.href || "")) {
+    if (last && /^#\/learn\/[^/]+\/[^/]+(\/[^/]+)?$/.test(last.href || "")) {
       const f = findChapter(last.href.slice(8));
-      if (f && !d.has(f.key)) add({ key: f.key, ic: "▶", title: `Continue “${f.c.title}”`, sub: `${f.s.title}. Pick up where you left off.`, href: "#/learn/" + f.key });
+      if (f && !d.has(f.key)) { const ds = A.lesson && A.lesson.describe(last.href); add({ key: f.key, ic: "▶", title: `Continue “${f.c.title}”`, sub: ds && ds.st && ds.st.kind !== "start" ? `${f.s.title}. You stopped at “${ds.st.title.replace(/<[^>]+>/g, "")}”.` : `${f.s.title}. Pick up where you left off.`, href: last.href }); }
     } else if (last && /^#\/learn\/[^/]+$/.test(last.href || "")) {
       const s = A.subj(last.href.slice(8)); const c = s && s.chapters.find((x) => !d.has(chKey(s, x)));
-      if (c) add({ key: chKey(s, c), ic: "▶", title: `Continue ${s.title}: “${c.title}”`, sub: "The next unfinished chapter in the subject you opened last.", href: "#/learn/" + chKey(s, c) });
+      if (c) add({ key: chKey(s, c), ic: "▶", title: `Continue ${s.title}: “${c.title}”`, sub: "The next unfinished chapter in the subject you opened last.", href: chapterHref(s, c) });
     }
     if (p) {
       const nx = C.next(p);
-      if (nx) add({ key: nx.key, ic: "→", title: `Next in ${p.title}: “${nx.c.title}”`, sub: `${nx.s.title}, ${nx.t.title.replace(/^.*·\s*/, "")}. About 1.5 hours.`, href: "#/learn/" + nx.key });
+      if (nx) add({ key: nx.key, ic: "→", title: `Next in ${p.title}: “${nx.c.title}”`, sub: `${nx.s.title}, ${nx.t.title.replace(/^.*·\s*/, "")}. About 1.5 hours.`, href: chapterHref(nx.s, nx.c) });
     }
     const dates = obj("chapterDates"), due = [];
     Object.entries(dates).forEach(([k, day]) => { const n = A.daysAgo(day); if (DUE.includes(n) && d.has(k)) { const f = findChapter(k); if (f) due.push({ f, n }); } });
     due.sort((a, b) => a.n - b.n).slice(0, 2).forEach(({ f, n }) => {
       const hasQuiz = (f.c.quiz || []).length > 0;
-      add({ key: "review:" + f.key, ic: "↻", title: `Review “${f.c.title}”`, sub: `You finished it ${n === 1 ? "yesterday" : n + " days ago"}. A short ${hasQuiz ? "quiz retry" : "flashcard round"} now makes it stick (spaced repetition).`, href: hasQuiz ? "#/learn/" + f.key : "#/recall/" + f.s.id });
+      add({ key: "review:" + f.key, ic: "↻", title: `Review “${f.c.title}”`, sub: `You finished it ${n === 1 ? "yesterday" : n + " days ago"}. A short ${hasQuiz ? "quiz retry" : "flashcard round"} now makes it stick (spaced repetition).`, href: hasQuiz ? lessonHref(f.s, f.c, "quiz") : "#/recall/" + f.s.id });
     });
     let weakest = null;
     A.subjects.forEach((s) => { const st = A.learnStats.subject(s); if (st.quizAnswered >= 3 && st.accuracy < 70 && (!weakest || st.accuracy < weakest.st.accuracy)) weakest = { s, st }; });
     if (weakest) {
       const quiz = obj("quiz");
       const c = weakest.s.chapters.find((ch) => (ch.quiz || []).some((q, i) => { const r = quiz[`${chKey(weakest.s, ch)}/${i}`]; return r && !r.correct; })) || weakest.s.chapters[0];
-      add({ key: "weak:" + weakest.s.id, ic: "!", title: `Strengthen ${weakest.s.title}`, sub: `Your quiz accuracy there is ${weakest.st.accuracy}%. Re-read “${c.title}” and retry its quiz.`, href: "#/learn/" + chKey(weakest.s, c) });
+      add({ key: "weak:" + weakest.s.id, ic: "!", title: `Strengthen ${weakest.s.title}`, sub: `Your quiz accuracy there is ${weakest.st.accuracy}%. Re-read “${c.title}” and retry its quiz.`, href: (c.quiz || []).length ? lessonHref(weakest.s, c, "quiz") : lessonHref(weakest.s, c) });
     }
     const solved = obj("solved"), exs = A.learnStats.exercises().filter((e) => !solved[e.key]);
     if (exs.length) {
       const prefer = new Set([...(p ? p.terms.flatMap((t) => t.subjects) : []), last && last.href ? String(last.href).split("/")[2] : ""]);
       const ex = exs.find((e) => d.has(chKey(e.s, e.c))) || exs.find((e) => prefer.has(e.s.id)) || exs[0];
-      add({ key: "ex:" + ex.key, ic: "⌨", title: `Solve “${ex.x.t}”`, sub: `A practice exercise in ${ex.s.title} › ${ex.c.title}. Worth 30 XP.`, href: "#/learn/" + chKey(ex.s, ex.c) });
+      add({ key: "ex:" + ex.key, ic: "⌨", title: `Solve “${ex.x.t}”`, sub: `A practice exercise in ${ex.s.title} › ${ex.c.title}. Worth 30 XP.`, href: lessonHref(ex.s, ex.c, "ex" + (ex.i + 1)) });
     }
     add({ key: "news", ic: "✉", title: "Skim today's AI engineering news", sub: "Five minutes on what changed in models, tools and the job.", href: "#/news", done: (today.news || 0) > 0 });
     if (items.length < 5) add({ key: "cards", ic: "↻", title: "Answer 10 recall cards", sub: `${fmt(Math.min(10, today.card || 0))} of 10 done today.`, href: "#/recall/all", done: (today.card || 0) >= 10 });
@@ -152,6 +155,15 @@
         <div class="stat"><div class="n">${fmt(nSolved)}</div><div class="l">of ${fmt(exAll.length)} exercises solved</div></div>
       </div>`;
   }
+  /* The one big "continue" button: the exact step the learner stopped at. */
+  function resumeCard() {
+    const last = A.store.get("last", null), d = A.lesson && last && A.lesson.describe(last.href);
+    if (d && d.c && !(d.progress && d.progress.finished && d.st.kind === "finish")) return `<a class="resume-card big" href="${esc(d.href)}"><span class="rc-ic" aria-hidden="true">▶</span><span class="rc-body"><span class="rc-k">Continue where you left off</span><b>${esc(d.title)}</b><span class="small muted">${esc(d.sub)}</span>${d.progress ? `<span class="bar"><span style="width:${d.progress.pct}%"></span></span>` : ""}</span></a>`;
+    const p = C.enrolled(), nx = p && C.next(p);
+    if (nx) return `<a class="resume-card big" href="${esc(chapterHref(nx.s, nx.c))}"><span class="rc-ic" aria-hidden="true">▶</span><span class="rc-body"><span class="rc-k">Next in your programme</span><b>${esc(nx.c.title)}</b><span class="small muted">${esc(nx.s.title)} · ${esc(nx.t.title)}</span></span></a>`;
+    if (last && last.href) return `<a class="resume-card big" href="${esc(last.href)}"><span class="rc-ic" aria-hidden="true">▶</span><span class="rc-body"><span class="rc-k">Continue where you left off</span><b>${esc(last.title || "")}</b></span></a>`;
+    return "";
+  }
   function isNewLearner() { return !S.totalXp() && !doneSet().size && !A.store.get("program", null) && !(A.store.get("done", []) || []).length; }
   C.dashboard = function () {
     const p = C.enrolled();
@@ -159,23 +171,24 @@
     if (isNewLearner()) {
       h += `<h1 id="coachTitle">Welcome to AI Engineer Atlas</h1>
         <p class="lede">This is your learning coach. Pick a curriculum and it will plan each day for you: the next chapter, a quiz to check yourself, practice you can run right here in the browser, and reviews timed so you remember what you learned.</p>
+        ${resumeCard()}
         <div class="start-card"><h2>Start by choosing a curriculum</h2><div class="grid2">${A.programs.map((pr) => { const ps = C.program(pr); return `<a class="card prog-mini" href="#/curriculum/${esc(pr.id)}"><b>${esc(pr.title)}</b>${pr.main ? ` <span class="chip acc">Recommended</span>` : ""}<span class="small">${esc(pr.summary)}</span><span class="small muted">${plural(pr.terms.length, "term")} · about ${fmt(ps.hours)} hours</span></a>`; }).join("")}</div>
         <div class="meta-row"><a class="chip acc" href="#/curriculum">Compare all programmes →</a><a class="chip" href="#/play">Or try the Python playground first</a><a class="chip" href="#/learn">Browse every subject</a></div></div>`;
     } else {
       h += `<h1 id="coachTitle">${greeting()}. ${p ? `You are studying ${esc(p.title)}.` : "Let's keep going."}</h1>
         ${p ? (() => { const ps = C.program(p); return `<div class="prog-strip"><a href="#/curriculum/${esc(p.id)}">${esc(p.title)}</a><div class="bar"><span style="width:${ps.pct}%"></span></div><span class="small muted">${ps.pct}% · ${fmt(ps.done)} of ${fmt(ps.chapters)} chapters</span></div>`; })() : `<p class="small"><a href="#/curriculum">Choose a curriculum</a> so the coach can plan your next chapters.</p>`}
+        ${resumeCard()}
         <div id="coachStats">${statsBlock()}</div>`;
     }
     const plan = isNewLearner() ? [
       { ic: "1", title: "Choose a curriculum", sub: "The AI Engineer programme is the main path. You can switch at any time.", href: "#/curriculum" },
-      { ic: "2", title: "Read your first chapter", sub: "Core Python starts from zero and has runnable examples.", href: A.subj("python-core") ? "#/learn/python-core" : "#/learn" },
+      { ic: "2", title: "Start your first chapter", sub: "Core Python starts from zero. Each chapter is a short series of steps, one idea per screen, with examples you can run.", href: A.subj("python-core") ? lessonHref(A.subj("python-core"), A.subj("python-core").chapters[0]) : "#/learn" },
       { ic: "3", title: "Run some Python in the playground", sub: "Edit any example and press Run. Nothing to install.", href: "#/play" },
       { ic: "4", title: "Skim the AI engineering news", sub: "See what changed this week in models and tools.", href: "#/news" },
     ] : C.plan();
     h += `<div class="coach-cols"><div><h2 class="h-small">Today's plan</h2><ol class="plan">${plan.map((it) => `<li class="${it.done ? "done" : ""}"><span class="plan-ic" aria-hidden="true">${it.done ? "✓" : esc(it.ic)}</span><div>${it.href ? `<a href="${esc(it.href)}">${esc(it.title)}</a>` : `<b>${esc(it.title)}</b>`}${it.done ? ` <span class="sr-only">(done)</span>` : ""}<div class="small muted">${esc(it.sub)}</div></div></li>`).join("")}</ol></div>
       <div id="focus">${focusHtml()}</div></div>
-      <h2 class="h-small">Your activity</h2>${C.heatmap(26)}
-      <div class="coach-cols"><div><h2 class="h-small">Recent activity</h2>${activityList(6)}</div><div><h2 class="h-small">Shortcuts</h2><div class="hub mini-hub"><a class="hub-card" href="#/play"><b>Playground</b><span>Run Python and solve exercises</span></a><a class="hub-card" href="#/progress"><b>Progress</b><span>XP, notes, export and goals</span></a><a class="hub-card" href="#/recall/all"><b>Recall</b><span>Flashcards, weakest first</span></a></div></div></div></section>`;
+      <h2 class="h-small">Shortcuts</h2><div class="hub mini-hub"><a class="hub-card" href="#/learn"><b>Subjects</b><span>${A.subjects.length} subjects, one chapter at a time</span></a><a class="hub-card" href="#/play"><b>Playground</b><span>Run Python and solve exercises</span></a><a class="hub-card" href="#/progress"><b>Progress</b><span>Activity, XP, notes and settings</span></a><a class="hub-card" href="#/recall/all"><b>Recall</b><span>Flashcards, weakest first</span></a><a class="hub-card" href="#/explore"><b>Explore the atlas</b><span>History, roadmap, models and tools</span></a></div></section>`;
     return h;
   };
 
@@ -233,17 +246,21 @@
       <div class="stats"><div class="stat"><div class="n">${ps.pct}%</div><div class="l">complete</div></div><div class="stat"><div class="n">${p.terms.length}</div><div class="l">terms</div></div><div class="stat"><div class="n">${fmt(ps.chapters)}</div><div class="l">chapters · ${fmt(ps.done)} done</div></div><div class="stat"><div class="n">${fmt(ps.hours)}</div><div class="l">estimated hours</div></div></div>
       <div class="bar big-bar"><span style="width:${ps.pct}%"></span></div>`;
     if (ps.complete) h += `<div class="callout works"><span class="label">Programme complete</span>You have completed every term of ${esc(p.title)}. Keep your knowledge fresh with recall practice, and build the capstones into a portfolio.</div>`;
-    else if (nx) h += `<div class="callout next-up"><span class="label">Next up</span><a href="#/learn/${nx.key}"><b>${esc(nx.c.title)}</b></a> in ${esc(nx.s.title)} (${esc(nx.t.title)})${nx.c.lead ? `<div class="small">${nx.c.lead}</div>` : ""}</div>`;
+    else if (nx) h += `<div class="callout next-up"><span class="label">Next up</span><a href="${esc(chapterHref(nx.s, nx.c))}"><b>${esc(nx.c.title)}</b></a> in ${esc(nx.s.title)} (${esc(nx.t.title)})${nx.c.lead ? `<div class="small">${nx.c.lead}</div>` : ""}</div>`;
     h += `<div class="grid2"><div><h3>Who it is for</h3><p>${esc(p.audience || "")}</p></div><div><h3>By the end you can</h3><ul class="outcomes">${(p.outcomes || []).map((o) => `<li>${esc(o)}</li>`).join("")}</ul></div></div>`;
+    /* Terms are tabs, so the page shows one term at a time. It opens on the first term that is not complete. */
+    let open = ps.terms.findIndex((x) => x.r.chapters > 0 && !x.r.complete); if (open < 0) open = 0;
+    h += `<h2>Terms</h2><div class="tabs term-tabs" role="tablist">${ps.terms.map(({ t, r }, i) => `<button role="tab" data-tab="term${i}" class="${i === open ? "active" : ""}" aria-selected="${i === open}"><span class="tt-n">${r.complete ? "✓" : i + 1}</span>${esc(t.title.replace(/^Term\s*\d+\s*[·:-]\s*/i, ""))}</button>`).join("")}</div>`;
     ps.terms.forEach(({ t, r }, i) => {
-      h += `<section class="term ${r.complete ? "complete" : ""}"><div class="term-head"><div><div class="ch-num">${esc(t.weeks || "")}</div><h2>${esc(t.title)}</h2></div>${statusChip(r)}</div>
+      h += `<section class="tab-panel term ${r.complete ? "complete" : ""}" data-panel="term${i}" ${i === open ? "" : "hidden"}>`;
+      h += `<div class="term-inner"><div class="term-head"><div><div class="ch-num">${esc(t.weeks || "")}</div><h2>${esc(t.title)}</h2></div>${statusChip(r)}</div>
         <div class="bar"><span style="width:${r.pct}%"></span></div><div class="small muted">${fmt(r.done)} of ${fmt(r.chapters)} chapters · about ${fmt(r.hours)} hours</div>
         ${t.goals ? `<h4>Goals</h4><ul>${t.goals.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
         <h4>Subjects, in order</h4>`;
       if (!r.subjects.length) h += `<p class="small muted">The subjects for this term are not available in this copy of the atlas yet.</p>`;
       else h += `<div class="table-wrap"><table class="term-table"><thead><tr><th>Subject</th><th>Chapters</th><th>Quiz</th><th>Exercises</th><th>Hours</th></tr></thead><tbody>${r.subjects.map(({ s, st }) => `<tr><td><a href="#/learn/${s.id}">${esc(s.title)}</a></td><td>${st.done}/${st.chapters}</td><td>${st.quizTotal ? `${pct(st.quizCorrect, st.quizTotal)}%` : "–"}</td><td>${st.exTotal ? `${st.exSolved}/${st.exTotal}` : "–"}</td><td>${fmt(Math.round(st.chapters * 1.5))}</td></tr>`).join("")}</tbody></table></div>`;
       h += `${t.capstone ? `<div class="scenario"><span class="label">Capstone project</span>${esc(t.capstone)}</div>` : ""}
-        <h4>Assessment</h4><ul class="checks">${r.checks.map((c) => `<li class="${c.ok ? "ok" : ""}"><span aria-hidden="true">${c.ok ? "✓" : "○"}</span> ${esc(c.label)} <span class="muted small">(${esc(c.value)})</span><span class="sr-only">${c.ok ? " met" : " not met yet"}</span></li>`).join("")}</ul></section>`;
+        <h4>Assessment</h4><ul class="checks">${r.checks.map((c) => `<li class="${c.ok ? "ok" : ""}"><span aria-hidden="true">${c.ok ? "✓" : "○"}</span> ${esc(c.label)} <span class="muted small">(${esc(c.value)})</span><span class="sr-only">${c.ok ? " met" : " not met yet"}</span></li>`).join("")}</ul></div></section>`;
     });
     return h;
   }
@@ -285,13 +302,13 @@
         ${A.play.editorHtml(saved != null ? saved : SNIPPETS[0][1], `id="scratchCode" data-scratch aria-label="Scratchpad code" rows="14"`)}
         <div class="ex-btns"><button type="button" class="btn js-run" id="scratchRun">▶ Run</button><button type="button" class="btn ghost" data-scratch-clear>Clear output</button><span class="small muted">Ctrl or Cmd + Enter runs. Tab indents (press Escape, then Tab, to leave the editor). Your code is saved in this browser.</span></div>
         ${A.play.panelHtml("scratch").replace('class="run-out"', 'class="run-out" hidden')}</div>
-      <h2>Practice exercises</h2><p>${fmt(nSolved)} of ${fmt(exs.length)} solved. Each one opens in its chapter, where you can run it, check it against tests and see hints.</p>
+      <h2>Practice exercises</h2><p>${fmt(nSolved)} of ${fmt(exs.length)} solved. Each one opens as a step in its chapter, where you can run it, check it against tests and see hints.</p>
       <div class="tl-filters" role="group" aria-label="Filter exercises"><button type="button" data-exfilter="all" class="active" aria-pressed="true">All</button><button type="button" data-exfilter="open" aria-pressed="false">Not solved yet</button><button type="button" data-exfilter="solved" aria-pressed="false">Solved</button></div><div id="exList">`;
     if (!exs.length) h += `<p class="muted">Practice exercises appear here as subjects add them.</p>`;
     const bySubject = new Map(); exs.forEach((e) => { if (!bySubject.has(e.s)) bySubject.set(e.s, []); bySubject.get(e.s).push(e); });
     bySubject.forEach((list, s) => {
       const n = list.filter((e) => solved[e.key]).length;
-      h += `<div class="ex-group"><h3>${esc(s.title)} <span class="small muted">${n}/${list.length} solved</span></h3><ul class="ex-list">${list.map((e) => `<li class="${solved[e.key] ? "solved" : "open"}"><span class="ex-dot" aria-hidden="true">${solved[e.key] ? "✓" : "○"}</span><a href="#/learn/${chKey(e.s, e.c)}">${esc(e.x.t)}</a> <span class="small muted">${esc(e.c.title)}</span>${solved[e.key] ? `<span class="sr-only"> (solved)</span>` : ""}</li>`).join("")}</ul></div>`;
+      h += `<div class="ex-group"><h3>${esc(s.title)} <span class="small muted">${n}/${list.length} solved</span></h3><ul class="ex-list">${list.map((e) => `<li class="${solved[e.key] ? "solved" : "open"}"><span class="ex-dot" aria-hidden="true">${solved[e.key] ? "✓" : "○"}</span><a href="${esc(lessonHref(e.s, e.c, "ex" + (e.i + 1)))}">${esc(e.x.t)}</a> <span class="small muted">${esc(e.c.title)}</span>${solved[e.key] ? `<span class="sr-only"> (solved)</span>` : ""}</li>`).join("")}</ul></div>`;
     });
     h += `</div><h2>Running Java</h2><p>Java does not run in the browser here, so Java examples have a <b>How to run</b> button instead of Run. You need a JDK, version 21 or newer, on your own computer.</p>${A.play.JAVA_HOWTO}`;
     return h;
@@ -355,23 +372,24 @@
         <div class="stat"><div class="n">${fmt(S.sum("focus"))}</div><div class="l">focus minutes</div></div>
       </div>
       <details class="xp-help"><summary>How XP and levels work</summary><p class="small">Finishing a chapter earns 50 XP, solving an exercise 30, a correct first quiz answer 10, learning a timeline milestone 40, each recall card 2, each focus minute 1, each code run 1 and each news article you open 1. Level 2 starts at 100 XP, and every level after that needs 100 XP more than the one before (level 3 at 300, level 4 at 600, level 5 at 1,000).</p></details>
-      ${xpBars(30)}
-      <h2>Activity heatmap</h2>${C.heatmap(26)}
-      <h2>By subject</h2><div class="table-wrap"><table class="prog-table"><thead><tr><th>Subject</th><th>Chapters</th><th>Quiz accuracy</th><th>Exercises</th><th>Cards known</th></tr></thead><tbody>`;
+      <div class="tabs" role="tablist"><button role="tab" data-tab="overview" class="active" aria-selected="true">Overview</button><button role="tab" data-tab="subjects" aria-selected="false">By subject</button><button role="tab" data-tab="activity" aria-selected="false">Activity and notes</button><button role="tab" data-tab="settings" aria-selected="false">Settings and data</button></div>
+      <section class="tab-panel" data-panel="overview">${xpBars(30)}
+      <h2 class="h-small">Activity heatmap</h2>${C.heatmap(26)}</section>
+      <section class="tab-panel" data-panel="subjects" hidden><div class="table-wrap"><table class="prog-table"><thead><tr><th>Subject</th><th>Chapters</th><th>Quiz accuracy</th><th>Exercises</th><th>Cards known</th></tr></thead><tbody>`;
     A.subjects.forEach((s) => {
       const st = A.learnStats.subject(s);
       h += `<tr><td><a href="#/learn/${s.id}">${esc(s.title)}</a></td><td><span class="mini-bar"><span style="width:${pct(st.done, st.chapters)}%"></span></span> ${st.done}/${st.chapters}</td><td>${st.accuracy == null ? `<span class="muted">${st.quizTotal ? "not started" : "–"}</span>` : `${st.accuracy}% <span class="muted small">(${st.quizCorrect}/${st.quizAnswered})</span>`}</td><td>${st.exTotal ? `${st.exSolved}/${st.exTotal}` : "–"}</td><td>${st.cardsKnown}/${st.cardsTotal}</td></tr>`;
     });
-    h += `</tbody></table></div><div class="grid2"><div><h2>Recent activity</h2>${activityList(20)}</div><div><h2>My notes</h2>`;
+    h += `</tbody></table></div></section><section class="tab-panel" data-panel="activity" hidden><div class="grid2"><div><h2 class="h-small">Recent activity</h2>${activityList(20)}</div><div><h2 class="h-small">My notes</h2>`;
     const ns = Object.entries(notes).filter(([, v]) => v && String(v).trim());
-    h += ns.length ? `<ul class="notes-list">${ns.map(([key, v]) => { const f = findChapter(key); return `<li><a href="#/learn/${esc(key)}">${f ? esc(f.s.title + " › " + f.c.title) : esc(key)}</a><div class="small muted">${esc(String(v).slice(0, 220))}${String(v).length > 220 ? "…" : ""}</div></li>`; }).join("")}</ul>` : `<p class="small muted">No notes yet. Every chapter ends with a "My notes" box; what you write there appears here.</p>`;
-    h += `</div></div>
-      <h2>Settings and your data</h2>
+    h += ns.length ? `<ul class="notes-list">${ns.map(([key, v]) => { const f = findChapter(key); return `<li><a href="${esc(f ? lessonHref(f.s, f.c, "finish") : "#/learn/" + key)}">${f ? esc(f.s.title + " › " + f.c.title) : esc(key)}</a><div class="small muted">${esc(String(v).slice(0, 220))}${String(v).length > 220 ? "…" : ""}</div></li>`; }).join("")}</ul>` : `<p class="small muted">No notes yet. The last step of every chapter has a "My notes" box; what you write there appears here.</p>`;
+    h += `</div></div></section>
+      <section class="tab-panel" data-panel="settings" hidden>
       <div class="grid2"><div class="card"><h4>Daily goal</h4><label class="small" for="goalSel">XP to earn each day</label><div class="meta-row"><select id="goalSel" data-goal>${[30, 60, 100, 150, 200].map((g) => `<option value="${g}" ${S.goal() === g ? "selected" : ""}>${g} XP${g === 30 ? " (light)" : g === 60 ? " (steady, about one chapter)" : g === 100 ? " (serious)" : g === 150 ? " (intense)" : " (bootcamp)"}</option>`).join("")}</select></div><p class="small muted" data-goal-msg aria-live="polite"></p></div>
       <div class="card"><h4>Backup and restore</h4><p class="small">Export downloads a JSON file with all your progress, notes and code. Import restores it in this or another browser.</p>
         <div class="meta-row"><button type="button" class="btn small-btn" data-export>Export progress</button><label class="btn ghost small-btn file-btn">Import progress<input type="file" accept="application/json,.json" data-import class="sr-only"></label><button type="button" class="btn ghost small-btn danger" data-reset-ask>Reset everything</button></div>
         <div data-reset-box hidden class="callout break"><span class="label">Are you sure?</span>This permanently erases your XP, streak, chapters, quiz answers, exercises, notes and saved code in this browser. Export first if you might want them back.<div class="meta-row"><button type="button" class="btn danger" data-reset-yes>Yes, erase everything</button><button type="button" class="btn ghost" data-reset-no>Cancel</button></div></div>
-        <p class="small" data-data-msg aria-live="polite"></p></div></div>`;
+        <p class="small" data-data-msg aria-live="polite"></p></div></div></section>`;
     return h;
   }
   A.page("progress", {

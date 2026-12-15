@@ -6,20 +6,31 @@ An interactive learning playground and coach for becoming an AI engineer, from t
 
 ### Your coach
 
-- **Dashboard** (`#/`): your level and XP, today's XP against a daily goal, your streak, chapters done, quiz accuracy and exercises solved. "Today's plan" picks three to five concrete actions from your own data: continue the chapter you were reading, the next chapter in your programme, spaced review of chapters you finished 1, 3, 7, 21 or 60 days ago, your weakest subject by quiz accuracy, an unsolved exercise and the latest news. It also has a 26-week activity heatmap, a 25-minute focus timer and your recent activity. A new learner sees a short start screen that points to choosing a curriculum.
-- **Curriculum** (`#/curriculum`): four programmes defined in `content/curriculum.js`: AI Engineer (the main programme), Python Engineer, Java and Spring Boot Backend Engineer, and Computing foundations. Each programme is split into terms with weeks, subjects, goals, a capstone project and an assessment rule (every chapter done, a quiz average of at least 80 percent, every exercise solved). Hours are estimated at 1.5 per chapter. Enrol with "Start this programme" to see progress per term and per subject and the next chapter to study.
+- **Dashboard** (`#/`): a "Continue where you left off" card that opens the exact step you stopped at, your level and XP, today's XP against a daily goal, your streak, chapters done, quiz accuracy and exercises solved. "Today's plan" picks three to five concrete actions from your own data: continue the chapter you were reading, the next chapter in your programme, spaced review of chapters you finished 1, 3, 7, 21 or 60 days ago, your weakest subject by quiz accuracy, an unsolved exercise and the latest news. It also has a 25-minute focus timer and shortcuts; the heatmap and activity feed are on the Progress page. A new learner sees a short start screen that points to choosing a curriculum.
+- **Curriculum** (`#/curriculum`): four programmes defined in `content/curriculum.js`: AI Engineer (the main programme), Python Engineer, Java and Spring Boot Backend Engineer, and Computing foundations. Each programme is split into terms with weeks, subjects, goals, a capstone project and an assessment rule (every chapter done, a quiz average of at least 80 percent, every exercise solved). Hours are estimated at 1.5 per chapter. Terms are shown as tabs, one term at a time, opening on the first term you have not completed. Enrol with "Start this programme" to see progress per term and per subject and the next chapter to study.
 - **Playground** (`#/play`): a Python scratchpad with starter snippets (saved in your browser), every practice exercise in the atlas grouped by subject with its solved status, and a note on running Java locally.
-- **Progress** (`#/progress`): overall stats, XP for the last 30 days, the heatmap, a per-subject table (chapters, quiz accuracy, exercises, flashcards known), your activity feed, all your notes, the daily goal setting, and Export, Import and Reset of your data.
+- **Progress** (`#/progress`): four tabs (Overview, By subject, Activity and notes, Settings and data) with overall stats, XP for the last 30 days, the heatmap, a per-subject table (chapters, quiz accuracy, exercises, flashcards known), your activity feed, all your notes, the daily goal setting, and Export, Import and Reset of your data.
 - **News** (`#/news`): recent news for AI engineers, built from public feeds every six hours (see below), with tag filters, search, read markers and a list of sources.
+
+### Learning one chapter at a time
+
+Nothing is one long page. The path is **programme › term › subject › chapter › step**, and you move through it one short screen at a time:
+
+- **Subject page** (`#/learn/<subject>`): the list of chapters with their status (not started, in progress, done), steps done and quiz score, a Continue button, and tabs for About, Cheat sheet, Projects and Resources.
+- **Chapter overview** (`#/learn/<subject>/<chapter>`): what the chapter covers, how many steps it has and a Start (or Continue) button.
+- **Steps** (`#/learn/<subject>/<chapter>/<step>`): an introduction (long introductions are split over several screens), one concept per step, a code walkthrough, "Put it to work" (the scenario and common mistakes), the quiz with one question at a time, one practice exercise per step, "Explain it back" (the why and recall questions) and a wrap-up with your notes and "Mark chapter done".
+- **Concepts in parts**: a long concept is split into parts you step through with Next: the idea, an example, why it works, under the hood, when it breaks and the fix. Short concepts stay on one screen.
+- **Next and Back** buttons stay at the bottom of the screen; the arrow keys do the same. A progress bar at the top shows every step and which ones you have done, and the sidebar turns into the course outline for the subject you are in.
+- **Progress and resume**: each step you read is remembered, along with the step you stopped at in every chapter and the chapter you were on in every subject, so the dashboard, the subject page and the chapter overview can all take you straight back.
 
 ### Lessons
 
 - **Timeline**: 30 milestones across 6 eras (Foundations, Learning machines, Deep learning, Transformers, Chat era, Agents and reasoning). Each milestone has tabs for Learn, Papers, Architecture diagrams, Python and Rust code, a worked scenario, "Why?" questions and side topics.
 - **Subjects**: 28 tracks in six groups: Foundations (Core Python, Advanced Python, Python AI and ML packages, Python for AI and the maths), Core machine learning, Building with AI, Engineering and systems, Computing and infrastructure, and the new **Java & Spring** group (Core Java, and Spring Boot with its popular starters). Advanced Python gained a third part.
-- **The lesson template**: each concept in a chapter can show the explanation, the syntax, a diagram, runnable code and its output, a "Why it works" box, "Under the hood, step by step", "When it does not work" (the failing code, the exact error, why it happens and the fix), tips, warnings and "Did you know?" facts. Chapters can end with a "Check your understanding" quiz, "Practice" exercises that are checked by tests, and your own "My notes".
+- **The lesson template**: each concept in a chapter can show the explanation, the syntax, a diagram, runnable code and its output, a "Why it works" box, "Under the hood, step by step", "When it does not work" (the failing code, the exact error, why it happens and the fix), tips, warnings and "Did you know?" facts. Chapters end with a "Check your understanding" quiz, "Practice" exercises that are checked by tests, and your own "My notes", each on its own step.
 - **Runnable Python**: every Python code block has Run, Edit and Reset buttons. Code runs in your browser with [Pyodide](https://pyodide.org/) in a Web Worker; the first run downloads about 10 MB. Runs stop after 15 seconds. Java blocks have a "How to run" button that explains running them with JDK 21 or later.
-- **Recall**: flashcards for every subject, with "known" cards saved in your browser so weak cards come first.
-- **Roadmap**, **Tools**, **Frontier 2026**, **Chinese models**, **Side topics** and a **Glossary**.
+- **Recall**: flashcards for every subject (pick the subject from a list), with "known" cards saved in your browser so weak cards come first.
+- **Explore the atlas** (`#/explore`, under More): the overview of everything in the site, the history in six eras and the big-picture charts. **Roadmap**, **Tools**, **Frontier 2026**, **Chinese models**, **Side topics** and a **Glossary**.
 
 ### XP and levels
 
@@ -64,7 +75,7 @@ See [docs/content-format.md](docs/content-format.md) for the full schema and the
 
 - Each subject lives in `subjects/<name>.js` and registers itself with `ATLAS.subject({...})`. Chapters appear in the sidebar, search, recall deck and curriculum automatically.
 - Each era lives in `content/eraN-*.js`. Add a milestone with `ATLAS.add({...})`.
-- Facts, quizzes and exercises can live in separate files that load after the subjects: `ATLAS.fact("subject/chapter", html)` adds a "Did you know?" fact to the middle of a chapter, and `ATLAS.extend("subject/chapter", { quiz: [...], exercises: [...] })` adds to a chapter (arrays are appended, other values replace).
+- Facts, quizzes and exercises can live in separate files that load after the subjects: `ATLAS.fact("subject/chapter", html)` adds a "Did you know?" fact to a chapter (facts are spread across its steps), and `ATLAS.extend("subject/chapter", { quiz: [...], exercises: [...] })` adds to a chapter (arrays are appended, other values replace).
 - Programmes live in `content/curriculum.js` and register with `ATLAS.program({...})`. Subject ids that are not loaded are skipped.
 - Every file must be listed in `index.html`, in order: core scripts, content, subjects, then facts, quizzes, exercises and curriculum, then `js/learn.js`, `js/coach.js` and `js/app.js`. A missing file never breaks the page.
 
