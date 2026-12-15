@@ -73,17 +73,17 @@ console.log(`${A.subjects.length} subjects, ${A.subjects.reduce((n, s) => n + s.
 
 /* ---------- a brand-new learner ---------- */
 await go("#/");
-ok("dashboard renders the start state for a new learner", /Start by choosing a curriculum/.test(text()) && /Explore the atlas/.test(text()));
+ok("dashboard renders the start state for a new learner", /Start by choosing a curriculum/.test(text()) && !!main.querySelector('a[href="#/explore"]'));
 ok("top bar has the primary links and a More disclosure", ["#/", "#/curriculum", "#/learn", "#/play", "#/recall", "#/progress", "#/news", "#/timeline"].every((h) => doc.querySelector(`.topnav a[href="${h}"]`)) && doc.getElementById("moreBtn").getAttribute("aria-expanded") === "false");
 doc.getElementById("moreBtn").click();
-ok("More menu opens and lists Roadmap through Glossary", !doc.getElementById("moreMenu").hidden && doc.getElementById("moreBtn").getAttribute("aria-expanded") === "true" && doc.querySelectorAll("#moreMenu a").length === 6);
+ok("More menu opens and lists Explore through Glossary", !doc.getElementById("moreMenu").hidden && doc.getElementById("moreBtn").getAttribute("aria-expanded") === "true" && doc.querySelectorAll("#moreMenu a").length === 7);
 doc.body.click();
 ok("More menu closes on an outside click", doc.getElementById("moreMenu").hidden);
 ok("sidebar starts with the Your coach section", /Your coach/.test(doc.getElementById("sidebar").textContent) && doc.querySelector('#sidebar a[href="#/play"]'));
 
 /* ---------- every route ---------- */
 const subjectsToVisit = ["python-core", "python-adv", "java-core", "spring-boot", "genai", "rust"].filter((id) => A.subj(id));
-const routes = ["#/", "#/curriculum", ...A.programs.map((p) => "#/curriculum/" + p.id), "#/play", "#/progress", "#/news", "#/learn",
+const routes = ["#/", "#/explore", "#/curriculum", ...A.programs.map((p) => "#/curriculum/" + p.id), "#/play", "#/progress", "#/news", "#/learn",
   ...subjectsToVisit.map((id) => "#/learn/" + id), "#/recall", "#/recall/all", "#/timeline", "#/m/" + A.milestones[0].id, "#/roadmap", "#/tools", "#/frontier", "#/china", "#/side", "#/glossary"];
 for (const r of routes) {
   const before = errors.length;
@@ -93,17 +93,102 @@ for (const r of routes) {
 ok("python-adv subject is registered", !!A.subj("python-adv"));
 if (!A.subj("java-core")) console.log("  note: subjects/java.js is not present or did not register java-core yet");
 
+/* ---------- every step of every chapter renders on its own short screen ---------- */
+{
+  const before = errors.length, L = A.lesson;
+  let steps = 0, empty = [], threw = [], biggest = { n: 0, where: "" };
+  const tmp = doc.createElement("div");
+  for (const s of A.subjects) for (const c of s.chapters) {
+    const list = L.steps(s, c);
+    if (list[0].id !== "start" || list[list.length - 1].id !== "finish" || new Set(list.map((x) => x.id)).size !== list.length) threw.push(`${s.id}/${c.id}: bad step ids`);
+    for (const st of list) {
+      steps++;
+      try {
+        tmp.innerHTML = A.pages.learn.render(s.id, c.id, st.id);
+        const card = tmp.querySelector(".step-card");
+        if (!card || card.textContent.replace(/\s+/g, " ").trim().length < 20) empty.push(`${s.id}/${c.id}/${st.id}`);
+        /* the longest single screen: a step, or one part of a split concept */
+        const parts = [...card.querySelectorAll("[data-part-panel]")];
+        for (const el of parts.length ? parts : [card]) { const n = el.textContent.replace(/\s+/g, " ").length; if (n > biggest.n && st.kind !== "start" && st.kind !== "quiz") biggest = { n, where: `${s.id}/${c.id}/${st.id}` }; }
+      } catch (e) { threw.push(`${s.id}/${c.id}/${st.id}: ${e.message}`); }
+    }
+  }
+  console.log(`  note: ${steps} steps across ${A.subjects.reduce((n, s) => n + s.chapters.length, 0)} chapters; the longest single screen has ${biggest.n} characters (${biggest.where})`);
+  ok("every step of every chapter renders", !threw.length && errors.length === before, threw.slice(0, 5).join("\n") + errors.slice(before).join("\n"));
+  ok("no step renders an empty screen", !empty.length, empty.slice(0, 10).join(", "));
+  A.store.set("seen", {}); A.store.set("modPos", {}); A.store.set("pos", {}); A.store.set("last", null);
+}
+
+/* ---------- the lesson player: one step per screen, Next and Back, resume ---------- */
+{
+  /* the first Core Python chapter that has a concept long enough to be split into parts */
+  const s = A.subj("python-core"), L = A.lesson, probe = doc.createElement("div");
+  const c = s.chapters.find((ch) => L.steps(s, ch).some((st) => st.kind === "concept" && (probe.innerHTML = A.pages.learn.render(s.id, ch.id, st.id), probe.querySelector(".parts")))) || s.chapters[0];
+  const list = L.steps(s, c);
+  A.store.set("pos", {}); A.store.set("modPos", {}); A.store.set("last", null);
+  await go("#/learn/python-core");
+  ok("a subject page lists its chapters with status and a Start button", main.querySelectorAll(".mod-list .mod-row").length === s.chapters.length && /Start: /.test(text()) && !main.querySelector(".step-card"));
+  ok("the subject page does not render chapter content", !main.querySelector(".quiz") && !main.querySelector(".exercise") && main.innerHTML.length < 40000, main.innerHTML.length);
+  await go(`#/learn/python-core/${c.id}`);
+  ok("a chapter opens on its overview with the list of steps", main.querySelector(".lesson[data-step=start]") && main.querySelectorAll(".step-map li").length === list.length - 1 && main.querySelectorAll(".step-bar li").length === list.length);
+  ok("the sidebar becomes the course outline with this chapter's steps", doc.querySelectorAll("#sidebar .side-mods > li").length === s.chapters.length && doc.querySelectorAll("#sidebar .side-steps li").length === list.length - 1);
+  main.querySelector("[data-step-next]").click(); await tick(); await tick();
+  ok("Start opens the first step", w.location.hash === `#/learn/python-core/${c.id}/${list[1].id}` && main.querySelector(`.lesson[data-step="${list[1].id}"]`));
+  ok("opening a step remembers the position", A.store.get("modPos", {})[`python-core/${c.id}`] === list[1].id && A.store.get("last").href === w.location.hash && A.store.get("pos", {})["python-core"] === c.id);
+  ok("the current step is marked in the step bar and the sidebar", main.querySelector(".step-bar a.cur[aria-current=step]") && doc.querySelector("#sidebar .side-steps a.active"));
+  /* walk forward with Next, through the parts of each concept, until the quiz */
+  let guard = 0, partsSeen = 0;
+  while (guard++ < 200) {
+    const el = main.querySelector(".lesson"); if (!el || ["quiz", "exercise", "finish"].includes(el.dataset.kind)) break;
+    const h0 = w.location.hash, part0 = el.dataset.part;
+    main.querySelector("[data-step-next]").click(); await tick(); await tick();
+    if (w.location.hash === h0) { partsSeen++; if (main.querySelector(".lesson").dataset.part === part0) break; }
+  }
+  const seen = A.store.get("seen", {});
+  ok("Next walks through every reading step and marks each one seen", list.filter((x) => ["intro", "concept", "code", "apply"].includes(x.kind)).every((x) => seen[`python-core/${c.id}/${x.id}`]), JSON.stringify(seen));
+  ok("long concepts are split into parts that Next steps through", partsSeen > 0, partsSeen);
+  const at = w.location.hash;
+  doc.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); await tick(); await tick();
+  ok("ArrowLeft goes back one step", w.location.hash !== at);
+  const back = main.querySelector(".lesson"), nParts = back.querySelectorAll("[data-part-panel]").length;
+  ok("going back into a split concept opens its last part", nParts < 2 || +back.dataset.part === nParts - 1, `${back.dataset.part} of ${nParts}`);
+  doc.dispatchEvent(new w.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); await tick(); await tick();
+  ok("ArrowRight goes forward again", w.location.hash === at);
+  await go("#/learn/python-core");
+  ok("the subject page offers Continue at the saved step", main.querySelector(`.subj-progress a.btn[href="${at}"]`) && /Continue: /.test(text()) && /In progress/.test(text()));
+  await go("#/");
+  ok("the dashboard offers to continue at the exact step", !!main.querySelector(`a.resume-card[href="${at}"]`));
+  await go(`#/learn/python-core/${c.id}`);
+  ok("the chapter overview offers Continue", main.querySelector(`.start-go a[href="${at}"]`) && /Continue/.test(main.querySelector(".start-go").textContent));
+}
+
 /* ---------- concept template rendering ---------- */
 const tmplSubj = A.subjects.find((s) => s.chapters.some((c) => (c.sections || []).some((x) => x.works && x.steps && x.breaks)));
 if (tmplSubj) {
-  await go("#/learn/" + tmplSubj.id);
-  ok(`lesson template renders works, steps and breaks (${tmplSubj.id})`, main.querySelector(".callout.works") && main.querySelector("ol.step-list li") && main.querySelector(".breaks") && /When it does not work/.test(text()));
+  const tc = tmplSubj.chapters.find((c) => (c.sections || []).some((x) => x.works && x.steps && x.breaks)), ti = tc.sections.findIndex((x) => x.works && x.steps && x.breaks);
+  await go(`#/learn/${tmplSubj.id}/${tc.id}/k${ti + 1}`);
+  ok(`a concept step shows why it works, the steps underneath and when it breaks (${tmplSubj.id})`, main.querySelector(".callout.works") && main.querySelector("ol.step-list li") && main.querySelector(".breaks") && /When it does not work/.test(text()));
+  const pills = main.querySelectorAll(".parts [data-part]");
+  if (pills.length > 1) {
+    pills[pills.length - 1].click();
+    ok("part tabs switch the visible part", main.querySelectorAll("[data-part-panel]:not([hidden])").length === 1 && !main.querySelector(`[data-part-panel="${pills.length - 1}"]`).hidden);
+  }
 }
-const factKey = Object.keys(A.facts)[0];
-if (factKey) { await go("#/learn/" + factKey); ok(`a registered fact appears in its chapter (${factKey})`, !!main.querySelector(`#c-${factKey.split("/")[1]} .callout.fact`)); }
+const factKey = Object.keys(A.facts).find((k) => { const [sid, cid] = k.split("/"); return A.lesson.find(sid, cid); });
+if (factKey) {
+  const [fs_, fc_] = factKey.split("/"), f = A.lesson.find(fs_, fc_), st = A.lesson.steps(f.s, f.c).find((x) => x.facts);
+  await go(A.lesson.href(f.s, f.c, st.id));
+  ok(`a registered fact appears on a step of its chapter (${factKey})`, !!main.querySelector(".step-card .callout.fact"));
+}
+const longIntro = A.subjects.flatMap((s) => s.chapters.map((c) => ({ s, c }))).find(({ s, c }) => A.lesson.steps(s, c).filter((x) => x.kind === "intro").length > 1);
+ok("a long chapter introduction is split over several screens", !!longIntro);
 
 /* ---------- code playground on a code block ---------- */
-await go("#/learn/python-core");
+{
+  const s = A.subj("python-core"); let target = null;
+  for (const c of s.chapters) { const st = A.lesson.steps(s, c).find((x) => x.kind === "concept" && x.sec.code); if (st) { target = A.lesson.href(s, c, st.id); break; } }
+  await go(target);
+}
 const runBtn = main.querySelector(".code-tabs button[data-run]");
 ok("Python code blocks have Run, Edit and Reset buttons", !!runBtn && !!main.querySelector(".code-tabs button[data-edit]") && !!main.querySelector(".code-tabs button[data-reset]"));
 runBtn.click(); await tick(5);
@@ -122,13 +207,22 @@ ok("Reset restores the original block", !block.querySelector("textarea.code-edit
 const qs = A.subjects.find((s) => s.chapters.some((c) => (c.quiz || []).length));
 let xp0 = A.stats.totalXp();
 if (qs) {
-  const qc = qs.chapters.find((c) => (c.quiz || []).length), key = qs.id + "/" + qc.id;
-  await go("#/learn/" + key);
+  const qc = qs.chapters.find((c) => (c.quiz || []).length > 1) || qs.chapters.find((c) => (c.quiz || []).length), key = qs.id + "/" + qc.id;
+  await go("#/learn/" + key + "/quiz");
+  ok("the quiz shows one question at a time", main.querySelectorAll(".qz:not([hidden])").length === 1 && main.querySelectorAll(".qz-dot").length === qc.quiz.length);
   const btn = main.querySelector(`.quiz[data-quiz="${key}"] .qz-c[data-qz="0"][data-choice="${qc.quiz[0].answer}"]`);
   btn.click();
   ok("answering a quiz question reveals the explanation and saves it", !main.querySelector(`.quiz[data-quiz="${key}"] .qz-explain`).hidden && A.store.get("quiz", {})[key + "/0"].correct === true);
   ok("a correct first answer earns 10 XP", A.stats.totalXp() - xp0 === 10, A.stats.totalXp() - xp0);
-  ok("the chapter list shows a quiz badge", /Q 1\//.test(main.querySelector(`.toc a[href="#/learn/${key}"]`).textContent));
+  ok("the answered question is marked in the question dots", main.querySelector('.qz-dot[data-qz-go="0"]').classList.contains("right"));
+  if (qc.quiz.length > 1) {
+    main.querySelector("[data-step-next]").click(); await tick();
+    ok("Next moves to the next question inside the quiz step", w.location.hash === "#/learn/" + key + "/quiz" && !main.querySelector('.qz[data-i="1"]').hidden && main.querySelector('.qz[data-i="0"]').hidden);
+    main.querySelector('[data-qz-go="0"]').click();
+  }
+  await go("#/learn/" + qs.id);
+  ok("the chapter list shows the quiz score", /quiz 1\//.test(main.querySelector(`.mod-list a[href^="#/learn/${key}"]`).textContent));
+  await go("#/learn/" + key + "/quiz");
   main.querySelector(`.quiz[data-quiz="${key}"] [data-qz-retry]`).click();
   main.querySelector(`.quiz[data-quiz="${key}"] .qz-c[data-qz="0"][data-choice="${qc.quiz[0].answer}"]`).click();
   ok("retrying does not award the XP again", A.stats.totalXp() - xp0 === 10);
@@ -139,7 +233,8 @@ const exs = A.learnStats.exercises();
 xp0 = A.stats.totalXp();
 if (exs.length) {
   const e = exs[0], ck = e.s.id + "/" + e.c.id;
-  await go("#/learn/" + ck);
+  await go(A.lesson.href(e.s, e.c, "ex" + (e.i + 1)));
+  ok("each exercise is its own step", main.querySelectorAll(".exercise").length === 1);
   const box = main.querySelector(`.exercise[data-ex="${e.key}"]`);
   ok("exercise shows an editor pre-filled with the starter", box && box.querySelector("textarea.code-editor").value.length > 0);
   box.querySelector('[data-ex-act="hint"]') && box.querySelector('[data-ex-act="hint"]').click();
@@ -153,10 +248,11 @@ if (exs.length) {
 
 /* ---------- mark a chapter done ---------- */
 xp0 = A.stats.totalXp();
-await go("#/learn/python-core");
+await go(`#/learn/python-core/${A.subj("python-core").chapters[0].id}/finish`);
 const doneBtn = main.querySelector("button.ch-done");
 doneBtn.click();
 ok("marking a chapter done saves its date and earns 50 XP", A.stats.totalXp() - xp0 === 50 && Object.keys(A.store.get("chapterDates", {})).length === 1);
+ok("finishing a chapter shows the next chapter", !main.querySelector(".next-card").hidden && main.querySelector(`.next-card a[href="#/learn/python-core/${A.subj("python-core").chapters[1].id}"]`));
 doneBtn.click(); doneBtn.click();
 ok("unmarking does not take XP and re-marking does not double it", A.stats.totalXp() - xp0 === 100 || A.stats.totalXp() - xp0 === 50, A.stats.totalXp() - xp0);
 const note = main.querySelector("textarea[data-note]");
@@ -168,6 +264,8 @@ xp0 = A.stats.totalXp();
 await go("#/recall/all");
 main.querySelector('[data-fc="show"]').click(); main.querySelector('[data-fc="knew"]').click();
 ok("a recall card answer earns 2 XP", A.stats.totalXp() - xp0 === 2);
+const scopeSel = main.querySelector("[data-recall-scope]"); scopeSel.value = "python-core"; scopeSel.dispatchEvent(new w.Event("change", { bubbles: true })); await tick(); await tick();
+ok("the recall scope picker switches subject", w.location.hash === "#/recall/python-core" && main.querySelector("[data-recall-scope]").value === "python-core");
 
 /* ---------- milestone ---------- */
 xp0 = A.stats.totalXp();
@@ -180,6 +278,9 @@ await go("#/curriculum/ai-engineer");
 main.querySelector("[data-enrol]").click(); await tick(); await tick();
 ok("enrolling stores the programme and shows the enrolled state", A.store.get("program") === "ai-engineer" && /Enrolled/.test(text()) && /Next up/.test(text()));
 ok("programme pages list terms with assessments", main.querySelectorAll("section.term").length >= 6 && /Score at least 80%/.test(text()));
+ok("programme terms are tabs that show one term at a time", main.querySelectorAll(".term-tabs button").length === main.querySelectorAll("section.term").length && main.querySelectorAll("section.term:not([hidden])").length === 1);
+main.querySelectorAll(".term-tabs button")[2].click();
+ok("a term tab opens that term", !main.querySelector('section.term[data-panel="term2"]').hidden && main.querySelectorAll("section.term:not([hidden])").length === 1);
 A.program({ id: "ghost", title: "Ghost programme", summary: "Has a subject that does not exist.", terms: [{ title: "T", weeks: "1", subjects: ["no-such-subject", "python-core"], goals: [], assess: { chapters: "all" } }] });
 await go("#/curriculum/ghost");
 ok("unknown subject ids in a programme are skipped", main.querySelectorAll("section.term tbody tr").length === 1);
@@ -190,7 +291,7 @@ await go("#/");
 const total = A.stats.totalXp();
 ok("dashboard shows level, total XP and today's ring", new RegExp(`${total.toLocaleString("en-US")} XP total`).test(text()) && main.querySelector("svg.ring") && /Level \d/.test(text()), `${total} / ${text().slice(0, 400)}`);
 ok("dashboard shows today's plan with 3 to 5 actions", (() => { const n = main.querySelectorAll("ol.plan li").length; return n >= 3 && n <= 5; })());
-ok("dashboard shows the heatmap and recent activity", main.querySelectorAll("svg.heatmap rect").length >= 175 && main.querySelectorAll("ul.feed li").length > 0);
+ok("dashboard leads with a continue card", !!main.querySelector("a.resume-card"));
 doc.querySelector('[data-focus="toggle"]').click();
 ok("focus timer starts", /Pause/.test(doc.querySelector('[data-focus="toggle"]').textContent));
 doc.querySelector('[data-focus="reset"]').click();
@@ -219,6 +320,9 @@ doc.getElementById("scratchRun").click(); await tick(5);
 ok("scratchpad runs code and lists every exercise", /stub output/.test(main.querySelector(".scratch .run-out").textContent) && main.querySelectorAll("#exList li").length === exs.length);
 await go("#/progress");
 ok("progress page shows XP bars, the subject table and notes", main.querySelectorAll("svg.xpbars rect").length === 30 && main.querySelectorAll(".prog-table tbody tr").length === A.subjects.length && /Lists are dynamic arrays/.test(text()));
+ok("progress page has the heatmap and recent activity", main.querySelectorAll("svg.heatmap rect").length >= 175 && main.querySelectorAll("ul.feed li").length > 0);
+ok("progress page is split into tabs", main.querySelectorAll(".tabs button[data-tab]").length === 4 && main.querySelectorAll(".tab-panel:not([hidden])").length === 1);
+ok("a note links to the chapter's last step", !!main.querySelector('.notes-list a[href$="/finish"]'));
 const snapshot = A.exportData(), xpBefore = A.stats.totalXp();
 ok("export includes atlas: keys only", Object.keys(snapshot.data).length > 5 && Object.keys(snapshot.data).every((k) => k.startsWith("atlas:")));
 main.querySelector("[data-reset-ask]").click();
@@ -231,6 +335,8 @@ ok("import restores everything", A.stats.totalXp() === xpBefore && A.store.get("
 /* ---------- search ---------- */
 const input = doc.getElementById("search"); input.value = "java and spring"; input.dispatchEvent(new w.Event("input", { bubbles: true }));
 ok("search finds curriculum programmes", !!doc.querySelector('#searchResults a[href="#/curriculum/java-spring"]'));
+{ const s = A.subj("python-core"), x = s.chapters[0].sections[0]; input.value = x.t; input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  ok("search finds a concept and opens its step", !!doc.querySelector(`#searchResults a[href="#/learn/python-core/${s.chapters[0].id}/k1"]`)); }
 
 /* ---------- highlighters ---------- */
 const hj = A.highlight('@RestController\nrecord P(int x) {} // c', "java");

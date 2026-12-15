@@ -59,6 +59,30 @@ ATLAS.subject({
 }
 ```
 
+### How a chapter becomes steps
+
+The site never shows a chapter as one long page. `js/learn.js` turns each chapter
+into short steps, each with a stable id that appears in the address
+(`#/learn/<subject>/<chapter>/<step>`):
+
+| Step id | Made from | Notes |
+|---|---|---|
+| `start` | `lead`, a short `body` | The overview, with the list of steps. |
+| `intro1`… | `body` | A chapter with no `sections` and a long `body` is split at paragraph boundaries into up to three screens of about 900 characters. A paragraph that opens with a short bold phrase gives its screen a title. With `sections`, a `body` over about 450 characters becomes one "Introduction" step. |
+| `picture` | `diagrams` | Only when there is no introduction step to show them on. |
+| `k1`… | each entry of `sections` | One concept per step. A long concept (about 1,300 characters or more) is split into parts: The idea, Example, Why it works, Under the hood, When it breaks and The fix. |
+| `code1`… | `code` | Chapter-level code blocks. |
+| `apply` | `scenario`, `pitfalls` | "Put it to work". |
+| `quiz` | `quiz` | One question at a time. |
+| `ex1`… | `exercises` | One exercise per step. |
+| `review` | `why`, `recall` | "Explain it back". |
+| `finish` | | Checklist, links to `next` milestones, notes and "Mark chapter done". |
+
+Keep step ids stable: they are stored in the learner's browser as their place in
+the chapter. Adding a concept at the end of `sections` is safe; inserting one in
+the middle shifts the `k` numbers after it, so a learner may resume one step off.
+To keep each screen short, prefer several focused concepts over one very long one.
+
 ## Concept (one entry in `sections`) — the lesson template
 
 Every concept in new content follows the same shape so a learner always sees
@@ -101,5 +125,5 @@ threads); `asyncio.run(main())` is fine because the runner turns it into
 ## Facts outside chapters
 
 `content/facts.js` can add a "Did you know?" note to any chapter without
-editing it: `ATLAS.fact("subject-id/chapter-id", "HTML")`. It appears in the
-middle of the chapter.
+editing it: `ATLAS.fact("subject-id/chapter-id", "HTML")`. The facts of a
+chapter are spread evenly across its reading steps.

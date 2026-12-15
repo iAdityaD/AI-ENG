@@ -19,7 +19,7 @@
   const skip = $("#skipBtn"); if (skip) skip.onclick = () => main.focus();
 
   /* ---------- "More" menu in the top bar (a disclosure: button + list of links) ---------- */
-  const MORE = ["roadmap", "tools", "frontier", "china", "side", "glossary"];
+  const MORE = ["explore", "roadmap", "tools", "frontier", "china", "side", "glossary"];
   const moreBtn0 = $("#moreBtn"), moreMenu = $("#moreMenu");
   function closeMore(focusBtn) { if (!moreBtn0) return; moreMenu.hidden = true; moreBtn0.setAttribute("aria-expanded", "false"); if (focusBtn) moreBtn0.focus(); }
   if (moreBtn0) {
@@ -38,36 +38,56 @@
   const done = new Set(A.store.get("done", []));
   const saveDone = () => A.store.set("done", [...done]);
 
-  /* ---------- sidebar ---------- */
-  function renderSidebar(activeId) {
-    const pct = Math.round((done.size / A.milestones.length) * 100);
-    let h = `<div class="era-title first">Your coach</div>`;
-    [["", "⌂", "Dashboard"], ["curriculum", "☰", "Curriculum"], ["play", "▶", "Playground"], ["progress", "▤", "Progress"], ["news", "✉", "News"]]
-      .forEach(([k, ic, t]) => (h += `<a href="#/${k}" class="${activeId === k ? "active" : ""}"><span class="yr" aria-hidden="true">${ic}</span>${t}</a>`));
-    h += `<div class="progress-mini">History: ${done.size}/${A.milestones.length} milestones learned<div class="bar"><span style="width:${pct}%"></span></div></div>`;
-    A.eras.forEach((e) => {
-      h += `<div class="era-title">${esc(e.title)} · ${esc(e.years)}</div>`;
-      A.milestones.filter((m) => m.era === e.id).forEach((m) => {
-        h += `<a href="#/m/${m.id}" class="${m.id === activeId ? "active" : ""} ${done.has(m.id) ? "done" : ""}"><span class="yr">${m.year}</span><span>${esc(m.title)}</span></a>`;
-      });
-    });
-    h += `<div class="era-title">Subjects</div>`;
-    h += `<a href="#/learn" class="${activeId === "learn" ? "active" : ""}"><span class="yr">§</span>All subjects</a>`;
-    (A.subjectGroups || []).forEach((g) => {
-      const ss = A.subjects.filter((s) => s.group === g); if (!ss.length) return;
-      h += `<div class="side-sub">${esc(g)}</div>`;
-      ss.forEach((s) => { const [n, t] = A.subjectProgress(s); h += `<a href="#/learn/${s.id}" class="${activeId === "learn/" + s.id ? "active" : ""} ${n === t ? "done" : ""}"><span class="yr">${n}/${t}</span><span>${esc(s.title)}</span></a>`; });
-    });
-    h += `<a href="#/recall/all" class="${activeId === "recall" ? "active" : ""}"><span class="yr">↻</span>Recall practice</a>`;
-    h += `<div class="era-title">Beyond the timeline</div>`;
-    [["roadmap", "Your roadmap"], ["tools", "Tools & their evolution"], ["frontier", "Frontier models, Dec 2026"], ["china", "Chinese models: how they evolved"], ["side", "Side topics"], ["glossary", "Glossary"]]
-      .forEach(([k, t]) => (h += `<a href="#/${k}" class="${activeId === k ? "active" : ""}"><span class="yr">→</span>${t}</a>`));
+  /* ---------- sidebar ----------
+     The sidebar follows where you are, so it stays short:
+       - inside a subject it is that subject's course outline (chapters, and the steps of the open chapter),
+         provided by the page itself (A.pages.learn.sidebar);
+       - on the timeline and milestone pages it lists the milestones, era by era;
+       - everywhere else it shows the coach links and the subjects, grouped and folded. */
+  let lastSide = { active: null, kind: "", arg: "", sub: "", step: "" };
+  function renderSidebar(activeId, kind = "", arg = "", sub = "", step = "") {
+    lastSide = { active: activeId, kind, arg, sub, step };
+    const p = A.pages[kind];
+    const custom = p && p.sidebar ? p.sidebar(arg, sub, step) : null;
+    let h = "";
+    if (custom) h = custom;
+    else {
+      h = `<div class="era-title first">Your coach</div>`;
+      [["", "⌂", "Dashboard"], ["curriculum", "☰", "Curriculum"], ["learn", "§", "Subjects"], ["play", "▶", "Playground"], ["recall", "↻", "Recall practice"], ["progress", "▤", "Progress"], ["news", "✉", "News"]]
+        .forEach(([k, ic, t]) => (h += `<a href="#/${k}${k === "recall" ? "/all" : ""}" class="${activeId === k ? "active" : ""}"><span class="yr" aria-hidden="true">${ic}</span>${t}</a>`));
+      const last = A.lesson && A.lesson.describe((A.store.get("last", null) || {}).href);
+      if (last) h += `<a href="${esc(last.href)}" class="side-resume"><span class="yr" aria-hidden="true">▶</span><span><span class="small muted">Continue</span><br>${esc(last.title)}</span></a>`;
+      if (kind === "timeline" || kind === "m") {
+        const pct = Math.round((done.size / A.milestones.length) * 100);
+        h += `<div class="progress-mini">History: ${done.size}/${A.milestones.length} milestones learned<div class="bar"><span style="width:${pct}%"></span></div></div>`;
+        A.eras.forEach((e) => {
+          h += `<div class="era-title">${esc(e.title)} · ${esc(e.years)}</div>`;
+          A.milestones.filter((m) => m.era === e.id).forEach((m) => {
+            h += `<a href="#/m/${m.id}" class="${m.id === activeId ? "active" : ""} ${done.has(m.id) ? "done" : ""}"><span class="yr">${m.year}</span><span>${esc(m.title)}</span></a>`;
+          });
+        });
+      } else {
+        h += `<div class="era-title">Subjects</div>`;
+        (A.subjectGroups || []).forEach((g) => {
+          const ss = A.subjects.filter((s) => s.group === g); if (!ss.length) return;
+          const doneN = ss.filter((s) => { const [n, t] = A.subjectProgress(s); return n === t; }).length;
+          h += `<details class="side-group"><summary>${esc(g)} <span class="small muted">${doneN}/${ss.length}</span></summary>`;
+          ss.forEach((s) => { const [n, t] = A.subjectProgress(s); h += `<a href="#/learn/${s.id}" class="${n === t ? "done" : ""}"><span class="yr">${n}/${t}</span><span>${esc(s.title)}</span></a>`; });
+          h += `</details>`;
+        });
+        h += `<div class="era-title">History</div><a href="#/timeline"><span class="yr" aria-hidden="true">⟶</span>Timeline: ${done.size}/${A.milestones.length} milestones</a>`;
+      }
+      h += `<div class="era-title">Beyond the lessons</div>`;
+      [["explore", "Explore the atlas"], ["roadmap", "Your roadmap"], ["tools", "Tools & their evolution"], ["frontier", "Frontier models, Dec 2026"], ["china", "Chinese models: how they evolved"], ["side", "Side topics"], ["glossary", "Glossary"]]
+        .forEach(([k, t]) => (h += `<a href="#/${k}" class="${activeId === k ? "active" : ""}"><span class="yr">→</span>${t}</a>`));
+    }
     side.innerHTML = h;
-    const act = side.querySelector("a.active"); if (act) act.scrollIntoView({ block: "nearest" });
+    const act = side.querySelector("a.active");
+    if (act) { const d = act.closest("details"); if (d) d.open = true; act.scrollIntoView({ block: "nearest" }); }
   }
 
   /* ---------- views ---------- */
-  function home() {
+  function explore() {
     const nPapers = A.milestones.reduce((s, m) => s + (m.papers || []).length, 0);
     const nChapters = A.subjects.reduce((t, s) => t + s.chapters.length, 0);
     const nCards = A.subjects.reduce((t, s) => t + s.chapters.reduce((u, c) => u + (c.recall || []).length + (c.why || []).length, 0), 0);
@@ -83,11 +103,11 @@
       "Engineering & systems": "Rust, MLOps and system design for production.",
       "Java & Spring": "Modern Java on the JVM and Spring Boot for backend services.",
     };
-    let h = (A.curriculum ? A.curriculum.dashboard() : "") + `<div class="hero home-hero explore"><div class="crumbs">AI Engineer Atlas</div>
-      <h2 class="explore-h">Explore the atlas</h2>
+    let h = `<div class="hero home-hero explore"><div class="crumbs">Explore</div>
+      <h1 class="explore-h">Explore the atlas</h1>
       <p class="lede">Everything you need to become an AI engineer, in one place. Learn the subjects from beginner to advanced, follow the history of AI from 1943 to today through its papers, and practise until you can recall it all. Python, Rust and Java throughout.</p>
       <div class="meta-row">
-        ${last ? `<a class="chip acc" href="${esc(last.href)}">Continue: ${esc(last.title)} →</a>` : `<a class="chip acc" href="#/learn/python">Start with Python →</a>`}
+        ${last ? `<a class="chip acc" href="${esc(last.href)}">Continue: ${esc(last.title)} →</a>` : `<a class="chip acc" href="#/learn/${A.subj("python-core") ? "python-core" : "python"}">Start with Python →</a>`}
         <a class="chip" href="#/roadmap">Follow the roadmap</a><a class="chip" href="#/recall/all">Practise recall</a>
         <span class="chip">Press <kbd>/</kbd> to search everything</span></div></div>
       <div class="stats">
@@ -129,7 +149,7 @@
     h += `</div><div class="meta-row"><a class="chip acc" href="#/m/${next.id}">${done.size ? "Next milestone" : "First milestone"}: ${esc(next.title)} →</a></div>
       <h2>How to use this atlas</h2>
       <div class="grid3">
-        <div class="card"><h4>1 · Learn</h4>Pick a subject and read one chapter at a time. Type out the code yourself and run it.</div>
+        <div class="card"><h4>1 · Learn</h4>Pick a subject and go through one chapter at a time, one short step per screen. Type out the code yourself and run it.</div>
         <div class="card"><h4>2 · Connect</h4>Open the linked history milestones to see the papers where each idea came from.</div>
         <div class="card"><h4>3 · Recall</h4>Answer the questions without looking, then use Recall practice every few days. Mark chapters done as you go.</div>
       </div>
@@ -137,6 +157,8 @@
     h += A.pages.home_charts ? A.pages.home_charts.join("") : "";
     return h;
   }
+
+  function home() { return A.curriculum ? A.curriculum.dashboard() : explore(); }
 
   function timeline(filter) {
     const tags = ["all", ...A.eras.map((e) => e.id)];
@@ -175,43 +197,41 @@
     return h;
   }
 
-  function page(key, arg, sub) {
+  function page(key, arg, sub, step) {
     const p = A.pages[key];
     if (!p || !p.render) return `<h1>Not found</h1><p><a href="#/">Go home</a></p>`;
-    return p.render(arg, sub);
+    return p.render(arg, sub, step);
   }
 
   /* ---------- router ---------- */
   function route() {
     const hash = location.hash.replace(/^#\/?/, "");
-    const [kind, arg, sub] = hash.split("/");
+    const [kind, arg, sub, step] = hash.split("/").map((x) => (x == null ? x : decodeURIComponent(x)));
     let active = null;
     document.querySelectorAll(".topnav a").forEach((a) => { const on = a.getAttribute("href") === "#/" + (kind || ""); a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     const moreBtn = $("#moreBtn"); if (moreBtn) moreBtn.classList.toggle("active", MORE.includes(kind));
     closeMore();
-    if (!kind) main.innerHTML = home();
-    else if (kind === "timeline") main.innerHTML = timeline(arg);
-    else if (kind === "m" && A.byId(arg)) { const m = A.byId(arg); active = m.id; main.innerHTML = milestone(m); if (m.demo && m.demo.mount) m.demo.mount($("#demo-" + m.id)); document.title = m.title + " · AI Engineer Atlas"; }
-    else { active = kind === "learn" && arg ? "learn/" + arg : kind; main.innerHTML = page(kind, arg, sub); const p = A.pages[kind]; if (p && p.mount) p.mount(main, arg, sub); }
-    if (!kind) active = "";
-    if (!kind) document.title = "Dashboard · AI Engineer Atlas";
-    if (kind === "timeline") document.title = "AI Engineer Atlas: from 1943 to today";
-    if (kind === "m" && A.byId(arg)) A.store.set("last", { href: "#/m/" + arg, title: A.byId(arg).title });
-    if (kind === "learn" && arg && A.subj(arg)) { const sj = A.subj(arg), ch = sub && sj.chapters.find((c) => c.id === sub); A.store.set("last", { href: "#/learn/" + arg + (ch ? "/" + ch.id : ""), title: sj.title + (ch ? " › " + ch.title : "") }); }
-    renderSidebar(active);
+    if (!kind) { main.innerHTML = home(); active = ""; document.title = "Dashboard · AI Engineer Atlas"; }
+    else if (kind === "explore") { main.innerHTML = explore(); active = "explore"; document.title = "Explore the atlas · AI Engineer Atlas"; }
+    else if (kind === "timeline") { main.innerHTML = timeline(arg); document.title = "AI Engineer Atlas: from 1943 to today"; }
+    else if (kind === "m" && A.byId(arg)) { const m = A.byId(arg); active = m.id; main.innerHTML = milestone(m); if (m.demo && m.demo.mount) m.demo.mount($("#demo-" + m.id)); document.title = m.title + " · AI Engineer Atlas"; A.store.set("last", { href: "#/m/" + arg, title: m.title }); }
+    else { active = kind; main.innerHTML = page(kind, arg, sub, step); const p = A.pages[kind]; if (p && p.mount) p.mount(main, arg, sub, step); }
+    renderSidebar(active, kind || "", arg || "", sub || "", step || "");
     side.classList.remove("open");
-    if (!sub) window.scrollTo(0, 0);
-    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    const focusEl = main.querySelector(".step-title") || main;
+    focusEl.focus({ preventScroll: true });
   }
   window.addEventListener("hashchange", route);
 
   /* ---------- delegated UI events ---------- */
   document.addEventListener("click", (e) => {
-    const tab = e.target.closest(".tabs button");
+    const tab = e.target.closest(".tabs button[data-tab]");
     if (tab) {
-      const key = tab.dataset.tab;
-      main.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === tab));
-      main.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.dataset.panel !== key));
+      /* Each tab bar only switches its own panels, so a page can have more than one. */
+      const bar = tab.closest(".tabs"), btns = [...bar.querySelectorAll("button[data-tab]")], keys = new Set(btns.map((b) => b.dataset.tab)), key = tab.dataset.tab;
+      btns.forEach((b) => { b.classList.toggle("active", b === tab); b.setAttribute("aria-selected", String(b === tab)); });
+      main.querySelectorAll(".tab-panel").forEach((p) => { if (keys.has(p.dataset.panel)) p.hidden = p.dataset.panel !== key; });
       return;
     }
     if (e.target.id === "doneBtn") {
@@ -220,7 +240,7 @@
       else { done.add(id); const m = A.byId(id); A.track("milestone", 1, { label: m ? `Learned ${m.title}` : "Learned a milestone", href: "#/m/" + id }); }
       saveDone();
       e.target.classList.toggle("on", done.has(id)); e.target.textContent = done.has(id) ? "✓ Learned" : "Mark as learned";
-      renderSidebar(id);
+      renderSidebar(id, "m", id);
       return;
     }
     const f = e.target.closest(".tl-filters button[data-f]");
@@ -233,8 +253,8 @@
     }
   });
 
-  /* Re-render the sidebar counts when a chapter is marked done. */
-  document.addEventListener("atlas:progress", () => { const a = side.querySelector("a.active"); renderSidebar(a ? (a.getAttribute("href") || "").replace(/^#\/?/, "").replace(/^m\//, "") || "" : null); });
+  /* Re-render the sidebar when progress changes (a chapter marked done, a quiz answered, an exercise solved). */
+  document.addEventListener("atlas:progress", () => { const l = lastSide; renderSidebar(l.active, l.kind, l.arg, l.sub, l.step); });
 
   /* ---------- search ---------- */
   const strip = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
