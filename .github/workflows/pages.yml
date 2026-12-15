@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
 permissions:
   contents: read
   pages: write
@@ -18,6 +20,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Refresh the news feed into the deployed files. A failure here never blocks the deploy:
+      # the script keeps the previous data/news.json when every feed fails.
+      - name: Fetch AI engineering news
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 scripts/fetch_news.py data/news.json
       - uses: actions/configure-pages@v5
         with:
           enablement: true

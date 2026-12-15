@@ -1,34 +1,90 @@
 # AI Engineer Atlas
 
-An interactive, timeline-based learning portal for becoming an AI engineer, from the McCulloch–Pitts neuron (1943) to the frontier models of December 2026, with Python and Rust as the base languages.
+An interactive learning playground and coach for becoming an AI engineer, from the McCulloch–Pitts neuron (1943) to the frontier models of December 2026. Python is the main language, with tracks for Rust, Java and Spring Boot. It is a static site with no build step: plain HTML, CSS and JavaScript, deployed to GitHub Pages. All your progress stays in your own browser.
 
 ## What's inside
 
-- **Timeline**: 30 milestones across 6 eras (Foundations, Learning machines, Deep learning, Transformers, Chat era, Agents and reasoning). Each milestone has tabs for Learn, Papers (with links and core ideas), Architecture diagrams, Python and Rust code, a worked scenario, "Why?" questions and side topics.
-- **Subjects**: 26 tracks (290 chapters) in five groups. Computing & infrastructure: Git & GitHub, Linux, computers (CPU/memory/OS), GPUs & TPUs, networking, servers & APIs, databases, cloud & serverless, security. Plus Core Python, Advanced Python, Python AI & ML packages, Python for AI, linear algebra, calculus, probability & information theory, statistics, optimization, machine learning, deep learning, PyTorch/TensorFlow/JAX, NLP & LLMs, generative AI, agentic AI, Rust for AI, and MLOps & system design. Each chapter has an in-depth explanation, runnable code, an example scenario, common mistakes, why-questions, recall questions and a cheat sheet per subject.
-- **Recall**: 1,088 flashcards across all subjects, with "known" cards saved in your browser so weak cards come first.
-- **Roadmap**: phases 0–9 tied to the timeline, with tasks, portfolio projects, skills and progress tracking that is saved in your browser.
-- **Tools**: lineages and comparisons for frameworks, agent frameworks, serving engines, vector DBs, fine-tuning, MLOps and coding tools.
-- **Frontier 2026**: today's leading models, pricing and the themes shaping the field.
-- **China**: how DeepSeek, Qwen, Kimi, GLM and MiniMax evolved.
-- **Side topics** and a **Glossary**.
+### Your coach
+
+- **Dashboard** (`#/`): your level and XP, today's XP against a daily goal, your streak, chapters done, quiz accuracy and exercises solved. "Today's plan" picks three to five concrete actions from your own data: continue the chapter you were reading, the next chapter in your programme, spaced review of chapters you finished 1, 3, 7, 21 or 60 days ago, your weakest subject by quiz accuracy, an unsolved exercise and the latest news. It also has a 26-week activity heatmap, a 25-minute focus timer and your recent activity. A new learner sees a short start screen that points to choosing a curriculum.
+- **Curriculum** (`#/curriculum`): four programmes defined in `content/curriculum.js`: AI Engineer (the main programme), Python Engineer, Java and Spring Boot Backend Engineer, and Computing foundations. Each programme is split into terms with weeks, subjects, goals, a capstone project and an assessment rule (every chapter done, a quiz average of at least 80 percent, every exercise solved). Hours are estimated at 1.5 per chapter. Enrol with "Start this programme" to see progress per term and per subject and the next chapter to study.
+- **Playground** (`#/play`): a Python scratchpad with starter snippets (saved in your browser), every practice exercise in the atlas grouped by subject with its solved status, and a note on running Java locally.
+- **Progress** (`#/progress`): overall stats, XP for the last 30 days, the heatmap, a per-subject table (chapters, quiz accuracy, exercises, flashcards known), your activity feed, all your notes, the daily goal setting, and Export, Import and Reset of your data.
+- **News** (`#/news`): recent news for AI engineers, built from public feeds every six hours (see below), with tag filters, search, read markers and a list of sources.
+
+### Lessons
+
+- **Timeline**: 30 milestones across 6 eras (Foundations, Learning machines, Deep learning, Transformers, Chat era, Agents and reasoning). Each milestone has tabs for Learn, Papers, Architecture diagrams, Python and Rust code, a worked scenario, "Why?" questions and side topics.
+- **Subjects**: 28 tracks in six groups: Foundations (Core Python, Advanced Python, Python AI and ML packages, Python for AI and the maths), Core machine learning, Building with AI, Engineering and systems, Computing and infrastructure, and the new **Java & Spring** group (Core Java, and Spring Boot with its popular starters). Advanced Python gained a third part.
+- **The lesson template**: each concept in a chapter can show the explanation, the syntax, a diagram, runnable code and its output, a "Why it works" box, "Under the hood, step by step", "When it does not work" (the failing code, the exact error, why it happens and the fix), tips, warnings and "Did you know?" facts. Chapters can end with a "Check your understanding" quiz, "Practice" exercises that are checked by tests, and your own "My notes".
+- **Runnable Python**: every Python code block has Run, Edit and Reset buttons. Code runs in your browser with [Pyodide](https://pyodide.org/) in a Web Worker; the first run downloads about 10 MB. Runs stop after 15 seconds. Java blocks have a "How to run" button that explains running them with JDK 21 or later.
+- **Recall**: flashcards for every subject, with "known" cards saved in your browser so weak cards come first.
+- **Roadmap**, **Tools**, **Frontier 2026**, **Chinese models**, **Side topics** and a **Glossary**.
+
+### XP and levels
+
+| Activity | XP |
+| --- | --- |
+| Finish a chapter | 50 |
+| Learn a milestone | 40 |
+| Solve an exercise | 30 |
+| Answer a quiz question correctly the first time | 10 |
+| Review a flashcard | 2 |
+| Run code | 1 |
+| Focus timer | 1 per minute |
+| Open a news item | 1 |
+
+Reaching level L takes 50 × L × (L − 1) XP in total, so level 2 is at 100 XP, level 3 at 300, level 4 at 600 and level 5 at 1,000. Each level needs 100 XP more than the one before. Your streak counts the days in a row with any activity, ending today or yesterday. Everything is stored in `localStorage` under the `atlas:` prefix; use Progress, then Export, to keep a backup or move it to another browser.
 
 ## Run locally
-
-It's a static site with no build step:
 
 ```sh
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+The news page needs a web server to read `data/news.json`, so opening `index.html` straight from disk shows its empty state.
+
+## News pipeline
+
+`scripts/fetch_news.py` uses only the Python 3 standard library. It reads these feeds (the `FEEDS` list): Hugging Face blog, OpenAI, Google DeepMind, Google Research, Simon Willison, Latent Space, GitHub blog (AI and ML), AWS Machine Learning blog, NVIDIA developer blog, Spring blog, InfoQ (AI, ML and data engineering), TechCrunch AI, The Verge AI, MIT Technology Review AI, arXiv cs.CL (6 items at most) and the Hacker News front page (only items about AI engineering are kept).
+
+For each feed it waits at most 20 seconds and records failures without stopping. It parses RSS 2.0, Atom and RDF, strips HTML, shortens summaries to about 280 characters, drops items older than 30 days, tags items (Models, Agents, RAG and search, Inference and GPUs, Tools and frameworks, Research, Industry and jobs, Safety and policy, Java and Spring), scores them for relevance to the AI engineer role, removes duplicates, keeps at most 12 per source and 120 in total, and writes them newest first. If every feed fails, it leaves the existing file untouched and still exits successfully.
+
+```sh
+python3 scripts/fetch_news.py data/news.json             # refresh the feed locally
+python3 -m unittest discover -s scripts -p "test_*.py"  # offline tests
+```
+
+The deploy workflow runs the script before publishing, on every push to `main` and every six hours (`cron: "17 */6 * * *"`). The step has `continue-on-error: true`, so a news problem never blocks a deploy. The fetched file only goes into the deployed site and is not committed, which is why the schedule rebuilds the site instead of pushing a commit (a push made with `GITHUB_TOKEN` would not start a new deploy anyway). The committed `data/news.json` is an empty seed, and the news page shows a friendly empty state until the first deploy.
+
 ## Adding content
 
-Each subject lives in `subjects/<name>.js` and registers itself with `ATLAS.subject({...})`; chapters appear in the sidebar, search and recall deck automatically.
+See [docs/content-format.md](docs/content-format.md) for the full schema and the lesson template.
 
+- Each subject lives in `subjects/<name>.js` and registers itself with `ATLAS.subject({...})`. Chapters appear in the sidebar, search, recall deck and curriculum automatically.
+- Each era lives in `content/eraN-*.js`. Add a milestone with `ATLAS.add({...})`.
+- Facts, quizzes and exercises can live in separate files that load after the subjects: `ATLAS.fact("subject/chapter", html)` adds a "Did you know?" fact to the middle of a chapter, and `ATLAS.extend("subject/chapter", { quiz: [...], exercises: [...] })` adds to a chapter (arrays are appended, other values replace).
+- Programmes live in `content/curriculum.js` and register with `ATLAS.program({...})`. Subject ids that are not loaded are skipped.
+- Every file must be listed in `index.html`, in order: core scripts, content, subjects, then facts, quizzes, exercises and curriculum, then `js/learn.js`, `js/coach.js` and `js/app.js`. A missing file never breaks the page.
 
-Each era lives in `content/eraN-*.js`. Add a milestone with `ATLAS.add({...})`; it appears in the timeline, sidebar, search and navigation automatically.
+## Tests
+
+The tests need Node.js and are not part of the site.
+
+```sh
+# Browser smoke test: loads every script in jsdom and visits every page.
+mkdir -p /tmp/jsd && (cd /tmp/jsd && npm init -y >/dev/null && npm install jsdom)
+JSDOM_DIR=/tmp/jsd node tests/smoke.mjs
+
+# The Python side of the in-browser runner, with real Pyodide in Node.
+mkdir -p /tmp/pyo && (cd /tmp/pyo && npm install pyodide@0.29.5)
+PYODIDE_DIR=/tmp/pyo node tests/runner-py.mjs
+
+# The news script, offline.
+python3 -m unittest discover -s scripts -p "test_*.py"
+```
 
 ## Deploy
 
-Pushing to `main` runs `.github/workflows/pages.yml`, which publishes the site to GitHub Pages. In the repo settings, Pages → Source must be set to **GitHub Actions**.
+Pushing to `main` runs `.github/workflows/pages.yml`, which fetches the news and publishes the site to GitHub Pages. In the repo settings, Pages, Source must be set to **GitHub Actions**.
